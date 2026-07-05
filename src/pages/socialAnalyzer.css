@@ -86,7 +86,8 @@
   pointer-events: none;
 }
 
-.sa-controls input[type="text"] {
+.sa-controls input[type="text"],
+.sa-controls input[type="email"] {
   padding-left: 40px;
 }
 
