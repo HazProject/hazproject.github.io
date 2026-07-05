@@ -6,6 +6,7 @@ import ProjectCard from './components/ProjectCard';
 import Consumptioness from './pages/Consumptioness';
 import HazBackup from './pages/HazBackup';
 import SocialAnalyzer from './pages/SocialAnalyzer';
+import PhoneNumberTracker from './pages/PhoneNumberTracker';
 import { AdBanner } from './components/AdBanner';
 
 class ErrorBoundary extends React.Component {
@@ -106,7 +107,15 @@ const PROJECTS = [
     link: '/#/social-analyzer',
     tech: ['React', 'TypeScript', 'OSINT APIs', 'CSS', 'Permutation Engine'],
   },
-  // ← Add more projects here
+  {
+    id: 'phone-tracker',
+    icon: '📞',
+    tag: 'Security',
+    title: 'Phone Tracker',
+    desc: 'OSINT phone number validation, carrier identification, spatial map locator, and real-time routing diagnostic analyzer.',
+    link: '/#/phone-tracker',
+    tech: ['React', 'Geocoding', 'CSS', 'OSINT Mapping'],
+  },
 ];
 
 const BRAND_COLORS = ['#c084fc', '#a8d8ea', '#ffc3a0'];
@@ -330,6 +339,7 @@ export default function App() {
         <Route path="/consumptioness" element={<Consumptioness />} />
         <Route path="/haz-backup" element={<HazBackup />} />
         <Route path="/social-analyzer" element={<SocialAnalyzer />} />
+        <Route path="/phone-tracker" element={<PhoneNumberTracker />} />
       </Routes>
     </Router>
   );
