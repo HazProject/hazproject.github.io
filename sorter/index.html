@@ -63,6 +63,124 @@
             -webkit-font-smoothing: antialiased;
         }
 
+        /* ── Warning & PIN Modal Styles ── */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            background: rgba(8, 6, 16, 0.88);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            animation: fadeInModal 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes fadeInModal {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .modal-card {
+            background: linear-gradient(135deg, rgba(28, 16, 45, 0.95), rgba(18, 14, 32, 0.98));
+            border: 2px solid rgba(255, 85, 85, 0.6);
+            box-shadow: 0 0 50px rgba(255, 50, 50, 0.35), inset 0 0 20px rgba(255, 85, 85, 0.15);
+            border-radius: 24px;
+            max-width: 540px;
+            width: 100%;
+            padding: 36px 28px;
+            text-align: center;
+            position: relative;
+        }
+        .modal-icon-container {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 20px;
+            background: rgba(255, 85, 85, 0.12);
+            border: 1px solid rgba(255, 85, 85, 0.3);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ff5555;
+            box-shadow: 0 0 25px rgba(255, 85, 85, 0.3);
+        }
+        .modal-title {
+            font-family: var(--font-heading);
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #ff5555;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+        .modal-warning-text {
+            font-size: 1.15rem;
+            font-weight: 700;
+            line-height: 1.6;
+            color: #fff;
+            background: rgba(255, 85, 85, 0.15);
+            border-left: 4px solid #ff5555;
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 24px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .pin-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            margin-top: 20px;
+        }
+        .pin-label {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+        .pin-input {
+            width: 180px;
+            padding: 14px 18px;
+            font-size: 1.6rem;
+            letter-spacing: 12px;
+            text-align: center;
+            border-radius: 12px;
+            background: rgba(10, 8, 20, 0.7);
+            border: 2px solid var(--border-color);
+            color: #fff;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        .pin-input:focus {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 20px var(--accent-primary-glow);
+        }
+        .pin-submit-btn {
+            background: linear-gradient(135deg, var(--accent-primary), #9333ea);
+            color: white;
+            border: none;
+            padding: 14px 32px;
+            font-size: 1rem;
+            font-weight: 700;
+            border-radius: 12px;
+            cursor: pointer;
+            width: 100%;
+            max-width: 220px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px var(--accent-primary-glow);
+        }
+        .pin-submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px var(--accent-primary-glow);
+        }
+        .pin-error {
+            color: #ff5555;
+            font-size: 0.88rem;
+            font-weight: 600;
+            min-height: 20px;
+            margin-top: 4px;
+        }
+
         /* ── Background orbs ── */
         .mesh-gradient {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
@@ -318,6 +436,25 @@
     </style>
 </head>
 <body>
+    <!-- Warning Popup & PIN Modal -->
+    <div id="warning-modal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-icon-container">
+                <i data-lucide="triangle-alert" style="width: 44px; height: 44px;"></i>
+            </div>
+            <div class="modal-title">AMARAN / WARNING</div>
+            <div class="modal-warning-text">
+                KAKI KOMPLEN, KAKI BISING JANGAN PAKAI BENDA ALAH NI, BUAT MANUAL AKU KUNCI NAK PIN NAK MINTA KAT OWNER
+            </div>
+            <div class="pin-step">
+                <div class="pin-label">Sila masukkan PIN 4 digit untuk teruskan:</div>
+                <input type="password" id="modal-pin-input" class="pin-input" maxlength="4" placeholder="••••" autocomplete="off" />
+                <div id="pin-error-msg" class="pin-error"></div>
+                <button id="pin-submit-btn" class="pin-submit-btn">Unlock Sorter</button>
+            </div>
+        </div>
+    </div>
+
     <div class="mesh-gradient"></div>
     <div class="glow-orb orb-1"></div>
     <div class="glow-orb orb-2"></div>
@@ -443,6 +580,40 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
+
+            // PIN Gate Logic
+            const warningModal = document.getElementById('warning-modal');
+            const pinInput = document.getElementById('modal-pin-input');
+            const pinSubmitBtn = document.getElementById('pin-submit-btn');
+            const pinErrorMsg = document.getElementById('pin-error-msg');
+
+            if (pinInput) {
+                pinInput.focus();
+            }
+
+            function verifyPin() {
+                const val = pinInput ? pinInput.value.trim() : '';
+                if (val === '0406') {
+                    if (warningModal) warningModal.classList.add('hidden');
+                } else {
+                    if (pinErrorMsg) pinErrorMsg.textContent = 'PIN Salah! Sila cuba lagi.';
+                    if (pinInput) {
+                        pinInput.value = '';
+                        pinInput.focus();
+                    }
+                }
+            }
+
+            if (pinSubmitBtn) {
+                pinSubmitBtn.addEventListener('click', verifyPin);
+            }
+            if (pinInput) {
+                pinInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        verifyPin();
+                    }
+                });
+            }
 
             // Cursor drift ambient background effect
             const bg = document.getElementById('cursor-bg');
