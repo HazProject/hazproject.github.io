@@ -6,7 +6,7 @@ import ProjectCard from './components/ProjectCard';
 import Consumptioness from './pages/Consumptioness';
 import HazBackup from './pages/HazBackup';
 import SocialAnalyzer from './pages/SocialAnalyzer';
-import EmailToUsername from './pages/EmailToUsername';
+import ImageOsint from './pages/ImageOsint';
 import LocalClipStudio from './pages/LocalClipStudio';
 import { AdBanner } from './components/AdBanner';
 
@@ -109,13 +109,13 @@ const PROJECTS = [
     tech: ['React', 'TypeScript', 'OSINT APIs', 'CSS', 'Permutation Engine'],
   },
   {
-    id: 'email-to-username',
-    icon: '🎯',
-    tag: 'Reverse OSINT',
-    title: 'Email to Username',
-    desc: 'Reverse Email-to-Username Resolver. Input any email to discover the linked username, public display identity, and direct profile URLs across 25+ online platforms.',
-    link: '/#/email-to-username',
-    tech: ['React', 'TypeScript', 'Reverse OSINT', 'MD5 Gravatar', 'Identity Graph'],
+    id: 'image-osint',
+    icon: '📸',
+    tag: 'Visual OSINT',
+    title: 'Image Reverse OSINT',
+    desc: 'Visual OSINT & Image Forensic Suite. Upload any photo to extract hidden EXIF metadata, camera device fingerprints, embedded GPS satellite coordinates on maps, and pivot across reverse search engines.',
+    link: '/#/image-osint',
+    tech: ['React', 'TypeScript', 'EXIF Forensics', 'GPS Geocoding', 'Reverse Search'],
   },
   {
     id: 'local-clip-studio',
@@ -349,11 +349,12 @@ export default function App() {
         <Route path="/consumptioness" element={<Consumptioness />} />
         <Route path="/haz-backup" element={<HazBackup />} />
         <Route path="/social-analyzer" element={<SocialAnalyzer />} />
-        <Route path="/phone-tracker" element={<EmailToUsername />} />
-        <Route path="/holehe" element={<EmailToUsername />} />
-        <Route path="/blackbird" element={<EmailToUsername />} />
-        <Route path="/sherlock" element={<EmailToUsername />} />
-        <Route path="/email-to-username" element={<EmailToUsername />} />
+        <Route path="/phone-tracker" element={<ImageOsint />} />
+        <Route path="/holehe" element={<ImageOsint />} />
+        <Route path="/blackbird" element={<ImageOsint />} />
+        <Route path="/sherlock" element={<ImageOsint />} />
+        <Route path="/email-to-username" element={<ImageOsint />} />
+        <Route path="/image-osint" element={<ImageOsint />} />
         <Route path="/local-clip-studio" element={<LocalClipStudio />} />
       </Routes>
     </Router>
