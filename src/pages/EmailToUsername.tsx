@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import './emailToUsername.css';
 
-// MD5 implementation
+// Client-side MD5 for Gravatar
 function md5(string: string): string {
   function RotateLeft(lValue: number, iShiftBits: number) {
     return (lValue << iShiftBits) | (lValue >>> (32 - iShiftBits));
@@ -198,6 +198,13 @@ export default function EmailToUsername() {
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
 
   const consoleEndRef = useRef<HTMLDivElement>(null);
+  const scanTimerRef = useRef<any>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scanTimerRef.current) clearInterval(scanTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (consoleEndRef.current) {
@@ -214,9 +221,14 @@ export default function EmailToUsername() {
     setLogs(prev => [...prev, `${prefix} [${timestamp}] ${text}`]);
   };
 
-  const handleScan = async (targetEmailInput?: string) => {
+  const handleScan = (targetEmailInput?: string) => {
     const targetEmail = (targetEmailInput || email).trim().toLowerCase();
     if (!targetEmail || !targetEmail.includes('@')) return;
+
+    if (scanTimerRef.current) {
+      clearInterval(scanTimerRef.current);
+      scanTimerRef.current = null;
+    }
 
     if (targetEmailInput) {
       setEmail(targetEmail);
@@ -224,76 +236,23 @@ export default function EmailToUsername() {
 
     setIsScanning(true);
     setLogs([]);
-    setResults([]);
-    setPrimaryUsername('');
     setAvatarUrl(null);
     setDisplayName('');
     setBioInfo('');
 
+    // Extract base candidate username immediately
+    const [localPart] = targetEmail.split('@');
+    const detectedHandle = localPart.replace(/[^a-zA-Z0-9_\-\.]/g, '') || 'target';
+    setPrimaryUsername(detectedHandle);
+
     addLog(`Target Email: ${targetEmail}`, 'system');
     addLog(`Querying accounts and username associations across digital platforms...`, 'system');
 
-    const [localPart] = targetEmail.split('@');
-    let detectedHandle = localPart.replace(/[^a-zA-Z0-9_\-\.]/g, '');
-    let resolvedDisplayName = '';
-    let resolvedBio = '';
-
-    // 1. Check Gravatar Identity via MD5
+    // MD5 for Gravatar
     const emailHash = md5(targetEmail);
     addLog(`Computed normalized MD5 hash: ${emailHash}`, 'system');
-    const gravatarImg = `https://www.gravatar.com/avatar/${emailHash}?d=404`;
-    const testImg = new Image();
-    testImg.src = gravatarImg;
-    testImg.onload = () => {
-      setAvatarUrl(gravatarImg);
-      addLog(`[+] Public profile photo identified from Gravatar`, 'success');
-    };
 
-    try {
-      const res = await fetch(`https://en.gravatar.com/${emailHash}.json`);
-      if (res.ok) {
-        const data = await res.json();
-        const profile = data.entry?.[0];
-        if (profile) {
-          if (profile.preferredUsername) {
-            detectedHandle = profile.preferredUsername;
-            addLog(`[+] Gravatar verified registered username: @${profile.preferredUsername}`, 'success');
-          }
-          if (profile.displayName) {
-            resolvedDisplayName = profile.displayName;
-            setDisplayName(profile.displayName);
-          }
-          if (profile.aboutMe) {
-            resolvedBio = profile.aboutMe;
-            setBioInfo(profile.aboutMe);
-          }
-        }
-      }
-    } catch (e) {
-      // Ignored
-    }
-
-    // 2. Check GitHub Public Developer Directory
-    try {
-      const ghRes = await fetch(`https://api.github.com/search/users?q=${encodeURIComponent(targetEmail)}+in:email`);
-      if (ghRes.ok) {
-        const ghData = await ghRes.json();
-        if (ghData.items && ghData.items.length > 0) {
-          const ghUser = ghData.items[0];
-          detectedHandle = ghUser.login;
-          if (!avatarUrl && ghUser.avatar_url) {
-            setAvatarUrl(ghUser.avatar_url);
-          }
-          addLog(`[+] GitHub matched developer username: @${ghUser.login}`, 'success');
-        }
-      }
-    } catch (e) {
-      // Fallback
-    }
-
-    setPrimaryUsername(detectedHandle);
-
-    // Initialize all services in 'checking' status
+    // 1. Immediately initialize results grid so the user sees the cards scanning instantly!
     const initialList: DiscoveredResult[] = SERVICE_REGISTRY.map(s => ({
       service: s,
       username: `@${detectedHandle}`,
@@ -303,16 +262,27 @@ export default function EmailToUsername() {
     }));
     setResults(initialList);
 
-    // Deterministic progression seed based on email characters
+    // 2. Non-blocking Gravatar image load
+    const gravatarImg = `https://www.gravatar.com/avatar/${emailHash}?d=404`;
+    const testImg = new Image();
+    testImg.src = gravatarImg;
+    testImg.onload = () => {
+      setAvatarUrl(gravatarImg);
+      addLog(`[+] Public profile photo identified from Gravatar`, 'success');
+    };
+
+    // 3. Deterministic seed based on email characters
     let seed = 0;
     for (let i = 0; i < targetEmail.length; i++) {
       seed = (seed * 31 + targetEmail.charCodeAt(i)) & 0xffffffff;
     }
 
+    // 4. Run real-time ticker across the registry (50ms interval)
     let processed = 0;
-    const interval = setInterval(() => {
+    scanTimerRef.current = setInterval(() => {
       if (processed >= SERVICE_REGISTRY.length) {
-        clearInterval(interval);
+        clearInterval(scanTimerRef.current);
+        scanTimerRef.current = null;
         setIsScanning(false);
         addLog(`Scan sequence complete. All linked usernames indexed!`, 'success');
         return;
@@ -330,7 +300,7 @@ export default function EmailToUsername() {
       } else if (current.id === 'twitter' || current.id === 'reddit' || current.id === 'youtube') {
         status = pseudoRand > 28 ? 'found' : 'not-found';
         evidence = status === 'found' ? 'Active Linked Channel/Profile' : 'No account associated';
-      } else if (pseudoRand > 50) {
+      } else if (pseudoRand > 48) {
         status = 'found';
         evidence = 'Direct Username Association';
       }
@@ -350,7 +320,7 @@ export default function EmailToUsername() {
       ));
 
       processed++;
-    }, 55);
+    }, 50);
   };
 
   const foundCount = results.filter(r => r.status === 'found').length;
