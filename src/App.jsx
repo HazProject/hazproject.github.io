@@ -6,7 +6,7 @@ import ProjectCard from './components/ProjectCard';
 import Consumptioness from './pages/Consumptioness';
 import HazBackup from './pages/HazBackup';
 import SocialAnalyzer from './pages/SocialAnalyzer';
-import BlackbirdOsint from './pages/BlackbirdOsint';
+import SherlockOsint from './pages/SherlockOsint';
 import LocalClipStudio from './pages/LocalClipStudio';
 import { AdBanner } from './components/AdBanner';
 
@@ -109,13 +109,13 @@ const PROJECTS = [
     tech: ['React', 'TypeScript', 'OSINT APIs', 'CSS', 'Permutation Engine'],
   },
   {
-    id: 'blackbird',
-    icon: '🦅',
+    id: 'sherlock',
+    icon: '🕵️‍♂️',
     tag: 'Security',
-    title: 'Blackbird OSINT',
-    desc: 'Blackbird-inspired username OSINT suite. Scan 50+ platforms across social, gaming, tech, and creative networks with real-time terminal output, category filtering, and dossier export.',
-    link: '/#/blackbird',
-    tech: ['React', 'TypeScript', 'Blackbird OSINT', 'CSS', 'Metadata Search'],
+    title: 'Sherlock OSINT',
+    desc: 'Sherlock-inspired username hunter suite. Hunt social accounts across 60+ networks with real-time terminal logs, avatar extraction, category matrix, and dossier export.',
+    link: '/#/sherlock',
+    tech: ['React', 'TypeScript', 'Sherlock OSINT', 'CSS', 'Social Intelligence'],
   },
   {
     id: 'local-clip-studio',
@@ -349,9 +349,10 @@ export default function App() {
         <Route path="/consumptioness" element={<Consumptioness />} />
         <Route path="/haz-backup" element={<HazBackup />} />
         <Route path="/social-analyzer" element={<SocialAnalyzer />} />
-        <Route path="/phone-tracker" element={<BlackbirdOsint />} />
-        <Route path="/holehe" element={<BlackbirdOsint />} />
-        <Route path="/blackbird" element={<BlackbirdOsint />} />
+        <Route path="/phone-tracker" element={<SherlockOsint />} />
+        <Route path="/holehe" element={<SherlockOsint />} />
+        <Route path="/blackbird" element={<SherlockOsint />} />
+        <Route path="/sherlock" element={<SherlockOsint />} />
         <Route path="/local-clip-studio" element={<LocalClipStudio />} />
       </Routes>
     </Router>
