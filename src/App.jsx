@@ -6,7 +6,8 @@ import ProjectCard from './components/ProjectCard';
 import Consumptioness from './pages/Consumptioness';
 import HazBackup from './pages/HazBackup';
 import SocialAnalyzer from './pages/SocialAnalyzer';
-import PhoneNumberTracker from './pages/PhoneNumberTracker';
+import HoleheOsint from './pages/HoleheOsint';
+import LocalClipStudio from './pages/LocalClipStudio';
 import { AdBanner } from './components/AdBanner';
 
 class ErrorBoundary extends React.Component {
@@ -108,13 +109,22 @@ const PROJECTS = [
     tech: ['React', 'TypeScript', 'OSINT APIs', 'CSS', 'Permutation Engine'],
   },
   {
-    id: 'phone-tracker',
-    icon: '📞',
+    id: 'holehe',
+    icon: '📧',
     tag: 'Security',
-    title: 'Phone Tracker',
-    desc: 'OSINT phone number validation, carrier identification, spatial map locator, and real-time routing diagnostic analyzer.',
-    link: '/#/phone-tracker',
-    tech: ['React', 'Geocoding', 'CSS', 'OSINT Mapping'],
+    title: 'Holehe OSINT',
+    desc: 'Holehe-inspired email footprint analyzer. Client-side email validation, live Cloudflare DNS-over-HTTPS MX/SPF resolution, MD5 Gravatar hash lookup, and multi-platform footprint matrix.',
+    link: '/#/holehe',
+    tech: ['React', 'TypeScript', 'DNS-over-HTTPS', 'OSINT Matrix', 'MD5'],
+  },
+  {
+    id: 'local-clip-studio',
+    icon: '🎬',
+    tag: 'AI Studio',
+    title: 'Local Clip Studio',
+    desc: 'Local OpusClip clone. Upload video, extract audio, transcribe with Faster-Whisper, analyze hooks with local Ollama, smart-crop to 9:16 vertical using OpenCV, and burn animated subtitles.',
+    link: '/#/local-clip-studio',
+    tech: ['React', 'FastAPI', 'Faster-Whisper', 'OpenCV', 'FFmpeg', 'Ollama'],
   },
 ];
 
@@ -339,7 +349,10 @@ export default function App() {
         <Route path="/consumptioness" element={<Consumptioness />} />
         <Route path="/haz-backup" element={<HazBackup />} />
         <Route path="/social-analyzer" element={<SocialAnalyzer />} />
-        <Route path="/phone-tracker" element={<PhoneNumberTracker />} />
+        <Route path="/phone-tracker" element={<HoleheOsint />} />
+        <Route path="/holehe" element={<HoleheOsint />} />
+        <Route path="/email-osint" element={<HoleheOsint />} />
+        <Route path="/local-clip-studio" element={<LocalClipStudio />} />
       </Routes>
     </Router>
   );
