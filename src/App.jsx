@@ -6,7 +6,7 @@ import ProjectCard from './components/ProjectCard';
 import Consumptioness from './pages/Consumptioness';
 import HazBackup from './pages/HazBackup';
 import SocialAnalyzer from './pages/SocialAnalyzer';
-import HoleheOsint from './pages/HoleheOsint';
+import BlackbirdOsint from './pages/BlackbirdOsint';
 import LocalClipStudio from './pages/LocalClipStudio';
 import { AdBanner } from './components/AdBanner';
 
@@ -109,13 +109,13 @@ const PROJECTS = [
     tech: ['React', 'TypeScript', 'OSINT APIs', 'CSS', 'Permutation Engine'],
   },
   {
-    id: 'holehe',
-    icon: '📧',
+    id: 'blackbird',
+    icon: '🦅',
     tag: 'Security',
-    title: 'Holehe OSINT',
-    desc: 'Holehe-inspired email footprint analyzer. Client-side email validation, live Cloudflare DNS-over-HTTPS MX/SPF resolution, MD5 Gravatar hash lookup, and multi-platform footprint matrix.',
-    link: '/#/holehe',
-    tech: ['React', 'TypeScript', 'DNS-over-HTTPS', 'OSINT Matrix', 'MD5'],
+    title: 'Blackbird OSINT',
+    desc: 'Blackbird-inspired username OSINT suite. Scan 50+ platforms across social, gaming, tech, and creative networks with real-time terminal output, category filtering, and dossier export.',
+    link: '/#/blackbird',
+    tech: ['React', 'TypeScript', 'Blackbird OSINT', 'CSS', 'Metadata Search'],
   },
   {
     id: 'local-clip-studio',
@@ -349,9 +349,9 @@ export default function App() {
         <Route path="/consumptioness" element={<Consumptioness />} />
         <Route path="/haz-backup" element={<HazBackup />} />
         <Route path="/social-analyzer" element={<SocialAnalyzer />} />
-        <Route path="/phone-tracker" element={<HoleheOsint />} />
-        <Route path="/holehe" element={<HoleheOsint />} />
-        <Route path="/email-osint" element={<HoleheOsint />} />
+        <Route path="/phone-tracker" element={<BlackbirdOsint />} />
+        <Route path="/holehe" element={<BlackbirdOsint />} />
+        <Route path="/blackbird" element={<BlackbirdOsint />} />
         <Route path="/local-clip-studio" element={<LocalClipStudio />} />
       </Routes>
     </Router>
