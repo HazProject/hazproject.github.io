@@ -1,0 +1,758 @@
+/* =========================================================
+   MIREW — Industrial Matte OLED Hardware Showcase
+   Completely original dark-hardware aesthetic for Xiaomi 17 Pro
+   ========================================================= */
+
+.mirew-page {
+  --mr-accent: #FF5A26;
+  --mr-accent-soft: rgba(255, 90, 38, 0.16);
+  --mr-accent-glow: rgba(255, 90, 38, 0.45);
+  --mr-bg: #050507;
+  --mr-surface: #0E0E12;
+  --mr-surface-2: #14141A;
+  --mr-border: rgba(255, 255, 255, 0.08);
+  --mr-border-strong: rgba(255, 255, 255, 0.14);
+  --mr-ink: #F5F5F7;
+  --mr-muted: #9898A6;
+
+  position: relative;
+  z-index: 2;
+  min-height: 100vh;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 24px 96px;
+  color: var(--mr-ink);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+/* Subtle dot-grid backdrop behind the showcase */
+.mirew-page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 26px 26px;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Top nav bar */
+.mr-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 44px;
+  flex-wrap: wrap;
+}
+
+.mr-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(18, 18, 24, 0.85);
+  border: 1px solid var(--mr-border);
+  color: var(--mr-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(10px);
+}
+
+.mr-back:hover {
+  color: var(--mr-ink);
+  border-color: var(--mr-accent);
+  transform: translateX(-2px);
+}
+
+.mr-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mr-pill-tag {
+  font-family: ui-monospace, 'JetBrains Mono', 'SFMono-Regular', monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--mr-border);
+  color: var(--mr-muted);
+}
+
+.mr-pill-tag strong {
+  color: var(--mr-accent);
+  font-weight: 600;
+}
+
+/* =========================================================
+   HERO SPLIT — Editorial Copy + Interactive 3D Xiaomi 17 Pro
+   ========================================================= */
+.mr-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+  margin-bottom: 84px;
+}
+
+.mr-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--mr-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--mr-accent) 45%, transparent);
+  color: var(--mr-accent);
+  font-family: ui-monospace, monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+
+.mr-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mr-accent);
+  box-shadow: 0 0 10px var(--mr-accent);
+  animation: mrPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes mrPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+
+.mr-title {
+  font-size: clamp(2.8rem, 5.5vw, 4.4rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+  margin: 0 0 18px;
+  color: #FFFFFF;
+}
+
+.mr-title span {
+  color: var(--mr-accent);
+}
+
+.mr-subtitle {
+  font-size: 1.08rem;
+  line-height: 1.65;
+  color: var(--mr-muted);
+  margin: 0 0 28px;
+  max-width: 500px;
+}
+
+/* Accent & Chassis controls */
+.mr-customizer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(14, 14, 18, 0.85);
+  border: 1px solid var(--mr-border);
+  margin-bottom: 28px;
+  width: fit-content;
+}
+
+.mr-ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mr-ctrl-label {
+  font-family: ui-monospace, monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mr-muted);
+  margin-right: 4px;
+}
+
+.mr-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  padding: 0;
+}
+
+.mr-swatch:hover {
+  transform: scale(1.15);
+}
+
+.mr-swatch.active {
+  border-color: #FFFFFF;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+  transform: scale(1.12);
+}
+
+.mr-finish-btn {
+  padding: 5px 11px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--mr-border);
+  color: var(--mr-muted);
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.mr-finish-btn.active {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #FFFFFF;
+}
+
+/* CTA Row */
+.mr-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.mr-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-radius: 14px;
+  background: var(--mr-accent);
+  color: #050507;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 10px 30px -8px var(--mr-accent-glow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.mr-btn-primary:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+  box-shadow: 0 16px 36px -8px var(--mr-accent-glow);
+}
+
+.mr-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px;
+  border-radius: 14px;
+  background: var(--mr-surface);
+  border: 1px solid var(--mr-border-strong);
+  color: var(--mr-ink);
+  font-weight: 600;
+  font-size: 0.92rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mr-btn-secondary:hover {
+  border-color: var(--mr-accent);
+  background: var(--mr-surface-2);
+}
+
+.mr-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 22px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.76rem;
+  color: var(--mr-muted);
+}
+
+.mr-meta-strip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* =========================================================
+   XIAOMI 17 PRO 3D HARDWARE STAGE
+   ========================================================= */
+.mr-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  perspective: 1200px;
+}
+
+.mr-phone-wrap {
+  position: relative;
+  width: 344px;
+  padding: 14px;
+  border-radius: 52px;
+  transition: transform 0.14s ease-out;
+  transform-style: preserve-3d;
+  box-shadow:
+    0 34px 70px -20px rgba(0, 0, 0, 0.85),
+    0 0 70px -24px var(--mr-accent-glow),
+    inset 0 1px 1px rgba(255, 255, 255, 0.35),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.mr-phone-wrap.lilac {
+  background: linear-gradient(155deg, #d7cedf 0%, #b7acc5 42%, #9a8fa9 100%);
+}
+
+.mr-phone-wrap.obsidian {
+  background: linear-gradient(155deg, #2d2d36 0%, #191920 48%, #101015 100%);
+}
+
+/* Side power/volume hardware buttons */
+.mr-phone-wrap::before,
+.mr-phone-wrap::after {
+  content: '';
+  position: absolute;
+  left: -4px;
+  width: 4px;
+  border-radius: 3px 0 0 3px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.mr-phone-wrap::before {
+  top: 132px;
+  height: 54px;
+}
+
+.mr-phone-wrap::after {
+  top: 204px;
+  height: 36px;
+}
+
+.mr-phone-body {
+  position: relative;
+  border-radius: 40px;
+  padding: 16px 14px 28px;
+  overflow: hidden;
+  min-height: 410px;
+}
+
+.mr-phone-wrap.lilac .mr-phone-body {
+  background: linear-gradient(160deg, #cfc5d8 0%, #b9aec7 55%, #a79bb6 100%);
+}
+
+.mr-phone-wrap.obsidian .mr-phone-body {
+  background: linear-gradient(160deg, #1b1b22 0%, #121217 55%, #0c0c10 100%);
+}
+
+/* Specular light sweep over metallic back */
+.mr-phone-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--sx, 30%) var(--sy, 20%), rgba(255, 255, 255, 0.22), transparent 58%);
+  mix-blend-mode: soft-light;
+}
+
+/* Rear OLED Camera Visor Island */
+.mr-visor {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 904 / 572;
+  border-radius: 26px;
+  background: #000000;
+  border: 2.5px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 0 0 2px #000000,
+    0 10px 24px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+/* Live OLED Canvas inside the visor */
+.mr-oled-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Realistic Leica Twin Camera Lenses mounted on left of visor */
+.mr-lenses {
+  position: absolute;
+  top: 7.5%;
+  left: 4.5%;
+  bottom: 7.5%;
+  width: 28%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+
+.mr-lens {
+  position: relative;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #2a2a32 0%, #09090d 55%, #020204 100%);
+  border: 2.5px solid #2d2d35;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.9),
+    inset 0 0 10px rgba(0, 0, 0, 0.95);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mr-lens-ring {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 35%, #1d2638 0%, #07090f 55%, #020204 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  position: relative;
+}
+
+.mr-lens-ring::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(168, 216, 255, 0.85), rgba(168, 216, 255, 0) 70%);
+}
+
+/* Lower Leica Hardware Strip (Laser AF + Flash + Leica Branding) */
+.mr-leica-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 0 12px;
+}
+
+.mr-laser-pill {
+  width: 56px;
+  height: 22px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #060609, #15151c);
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.9);
+  position: relative;
+}
+
+.mr-laser-pill::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #2a3444, #07070b);
+}
+
+.mr-flash-dot {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff8dc 0%, #e7d9a7 65%, #bfb286 100%);
+  border: 1.5px solid rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.8);
+}
+
+.mr-leica-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.mr-leica-brand {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.mr-leica-sub {
+  font-size: 0.46rem;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.55);
+  font-family: ui-monospace, monospace;
+}
+
+.mr-phone-wrap.lilac .mr-leica-brand { color: rgba(255, 255, 255, 0.9); }
+.mr-phone-wrap.lilac .mr-leica-sub { color: rgba(255, 255, 255, 0.68); }
+
+.mr-xiaomi-mark {
+  margin-top: 96px;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+/* Interactive Mode Switcher under the phone */
+.mr-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 460px;
+}
+
+.mr-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: rgba(16, 16, 22, 0.9);
+  border: 1px solid var(--mr-border);
+  color: var(--mr-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mr-mode-btn:hover {
+  color: #FFFFFF;
+  border-color: var(--mr-border-strong);
+}
+
+.mr-mode-btn.active {
+  background: var(--mr-accent);
+  border-color: var(--mr-accent);
+  color: #050507;
+  box-shadow: 0 6px 20px -4px var(--mr-accent-glow);
+}
+
+.mr-day-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--mr-border);
+  color: var(--mr-muted);
+  font-family: ui-monospace, monospace;
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mr-day-toggle:hover {
+  color: #FFFFFF;
+  border-color: var(--mr-accent);
+}
+
+/* =========================================================
+   SECTION HEADERS
+   ========================================================= */
+.mr-section {
+  margin-bottom: 84px;
+}
+
+.mr-sec-head {
+  margin-bottom: 30px;
+}
+
+.mr-sec-kicker {
+  font-family: ui-monospace, monospace;
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mr-accent);
+  margin-bottom: 8px;
+}
+
+.mr-sec-title {
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 0 0 10px;
+  color: #FFFFFF;
+}
+
+.mr-sec-desc {
+  color: var(--mr-muted);
+  font-size: 0.98rem;
+  max-width: 600px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* =========================================================
+   BENTO FEATURES GRID
+   ========================================================= */
+.mr-bento {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.mr-card {
+  position: relative;
+  padding: 24px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(18, 18, 24, 0.92), rgba(11, 11, 15, 0.96));
+  border: 1px solid var(--mr-border);
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  overflow: hidden;
+}
+
+.mr-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--mr-accent) 55%, transparent);
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.9), 0 0 28px -14px var(--mr-accent-glow);
+}
+
+.mr-card.wide {
+  grid-column: span 2;
+}
+
+.mr-card-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--mr-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--mr-accent) 35%, transparent);
+  color: var(--mr-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  margin-bottom: 16px;
+}
+
+.mr-card h3 {
+  font-size: 1.12rem;
+  font-weight: 700;
+  margin: 0 0 8px;
+  color: #FFFFFF;
+}
+
+.mr-card p {
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--mr-muted);
+  margin: 0;
+}
+
+.mr-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.mr-chip {
+  font-family: ui-monospace, monospace;
+  font-size: 0.7rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--mr-border);
+  color: #D4D4DC;
+}
+
+/* =========================================================
+   3-STEP SETUP & DOWNLOAD PANEL
+   ========================================================= */
+.mr-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.mr-step {
+  padding: 22px;
+  border-radius: 20px;
+  background: var(--mr-surface);
+  border: 1px solid var(--mr-border);
+}
+
+.mr-step-num {
+  font-family: ui-monospace, monospace;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--mr-accent);
+  letter-spacing: 0.12em;
+  margin-bottom: 10px;
+}
+
+.mr-step h4 {
+  font-size: 1.02rem;
+  margin: 0 0 8px;
+  color: #FFFFFF;
+}
+
+.mr-step p {
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--mr-muted);
+  margin: 0;
+}
+
+.mr-footer-cta {
+  margin-top: 64px;
+  padding: 36px;
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 85% 20%, var(--mr-accent-soft), transparent 55%),
+    var(--mr-surface);
+  border: 1px solid var(--mr-border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.mr-footer-cta h3 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin: 0 0 6px;
+}
+
+.mr-footer-cta p {
+  color: var(--mr-muted);
+  margin: 0;
+  font-size: 0.94rem;
+}
+
+/* Responsive */
+@media (max-width: 920px) {
+  .mr-hero {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+  .mr-bento,
+  .mr-setup-grid {
+    grid-template-columns: 1fr;
+  }
+  .mr-card.wide {
+    grid-column: span 1;
+  }
+}

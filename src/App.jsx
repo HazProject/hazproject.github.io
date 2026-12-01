@@ -4,6 +4,7 @@ import { HashRouter as Router, Routes, Route, useLocation } from 'react-router-d
 import './index.css';
 import ProjectCard from './components/ProjectCard';
 import Consumptioness from './pages/Consumptioness';
+import MiRew from './pages/MiRew';
 import { AdBanner } from './components/AdBanner';
 
 class ErrorBoundary extends React.Component {
@@ -85,6 +86,15 @@ const PROJECTS = [
     desc: 'Desktop app that auto-detects your PC hardware and calculates real-time power consumption with TNB Malaysia tariff rates in RM. Export to PDF/Excel. Two versions available.',
     link: '/#/consumptioness',
     tech: ['C# WPF', 'Electron', 'React', 'systeminformation', 'TNB Malaysia'],
+  },
+  {
+    id: 'mirew',
+    icon: '📱',
+    tag: 'Android',
+    title: 'MiRew',
+    desc: 'Matte OLED rear-display companion for Xiaomi 17 Pro. Features 6 celestial & dot-matrix clocks with real lunar phase, 5 music visualizers, AI Smart Replies, a 50-level gyro roller-coaster game, and App Portal.',
+    link: '/#/mirew',
+    tech: ['Kotlin', 'Shizuku', 'AGSL Shaders', 'Gemini AI', 'Xiaomi 17 Pro'],
   },
 ];
 
@@ -307,6 +317,7 @@ export default function App() {
         } />
 
         <Route path="/consumptioness" element={<Consumptioness />} />
+        <Route path="/mirew" element={<MiRew />} />
       </Routes>
     </Router>
   );
