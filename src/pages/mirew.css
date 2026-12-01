@@ -742,6 +742,59 @@
   font-size: 0.94rem;
 }
 
+/* Credits & Attribution */
+.mr-credits {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.mr-credit-col {
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--mr-surface);
+  border: 1px solid var(--mr-border);
+}
+
+.mr-credit-col h4 {
+  font-size: 1.08rem;
+  font-weight: 700;
+  margin: 4px 0 8px;
+  color: #FFFFFF;
+}
+
+.mr-credit-col p {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--mr-muted);
+  margin: 0 0 14px;
+}
+
+.mr-credit-col strong {
+  color: #E4E4EC;
+}
+
+.mr-credit-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.mr-credit-link {
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--mr-accent);
+  text-decoration: none;
+  transition: opacity 0.18s ease;
+}
+
+.mr-credit-link:hover {
+  opacity: 0.8;
+  text-decoration: underline;
+}
+
 /* Responsive */
 @media (max-width: 920px) {
   .mr-hero {
@@ -749,7 +802,8 @@
     gap: 40px;
   }
   .mr-bento,
-  .mr-setup-grid {
+  .mr-setup-grid,
+  .mr-credits {
     grid-template-columns: 1fr;
   }
   .mr-card.wide {

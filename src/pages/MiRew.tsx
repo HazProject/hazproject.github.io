@@ -735,6 +735,39 @@ export default function MiRew() {
             ↓ Download MiRew.apk
           </a>
         </div>
+
+        {/* Credits & Attribution */}
+        <div className="mr-credits">
+          <div className="mr-credit-col">
+            <span className="mr-sec-kicker">Customized By</span>
+            <h4>Haz</h4>
+            <p>
+              Designed and customized MiRew — matte OLED industrial UI, 6 celestial &amp; dot-matrix
+              clocks with real lunar phase, 5 music visualizers, AI Smart Replies, Orbit Ball 50-level
+              gyro game, and Xiaomi 17 Pro landscape &amp; App Portal fixes.
+            </p>
+            <a className="mr-credit-link" href="https://hazproject.github.io" target="_blank" rel="noreferrer">
+              hazproject.github.io →
+            </a>
+          </div>
+          <div className="mr-credit-col">
+            <span className="mr-sec-kicker">Original Foundation</span>
+            <h4>896kb — Magic Rear</h4>
+            <p>
+              MiRew is built on top of the open-source <strong>Magic Rear</strong> project by{' '}
+              <strong>896kb</strong>. Full credit and huge appreciation for pioneering the Shizuku
+              rear-display engine, notification relay, and live activities architecture.
+            </p>
+            <div className="mr-credit-links">
+              <a className="mr-credit-link" href="https://rear.896.ro/en/" target="_blank" rel="noreferrer">
+                rear.896.ro →
+              </a>
+              <a className="mr-credit-link" href="https://gitlab.com/896kb/ai-usage-companion" target="_blank" rel="noreferrer">
+                GitLab Source →
+              </a>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   );
