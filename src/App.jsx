@@ -4,10 +4,6 @@ import { HashRouter as Router, Routes, Route, useLocation } from 'react-router-d
 import './index.css';
 import ProjectCard from './components/ProjectCard';
 import Consumptioness from './pages/Consumptioness';
-import HazBackup from './pages/HazBackup';
-import SocialAnalyzer from './pages/SocialAnalyzer';
-import ImageOsint from './pages/ImageOsint';
-import LocalClipStudio from './pages/LocalClipStudio';
 import { AdBanner } from './components/AdBanner';
 
 class ErrorBoundary extends React.Component {
@@ -89,42 +85,6 @@ const PROJECTS = [
     desc: 'Desktop app that auto-detects your PC hardware and calculates real-time power consumption with TNB Malaysia tariff rates in RM. Export to PDF/Excel. Two versions available.',
     link: '/#/consumptioness',
     tech: ['C# WPF', 'Electron', 'React', 'systeminformation', 'TNB Malaysia'],
-  },
-  {
-    id: 'haz-backup',
-    iconImg: '/hazbackup-icon.png',
-    tag: 'Desktop',
-    title: 'HazBackup',
-    desc: 'Native high-performance desktop backup & restore app styled with a premium dark theme. Encrypts, deduplicates, and backs up your files (with presets for save games and developer configurations) locally and to the cloud via the integrated Restic engine.',
-    link: '/#/haz-backup',
-    tech: ['C# WPF', 'Restic', 'XAML', 'AES-256'],
-  },
-  {
-    id: 'social-analyzer',
-    icon: '🔍',
-    tag: 'Security',
-    title: 'User Scanner',
-    desc: '2-in-1 Email & Username OSINT footprint Intelligence suite. Scan 30+ major platforms and email integrations with target permutations, real-time terminal logs, proxy pivoting, and multiple format exports.',
-    link: '/#/social-analyzer',
-    tech: ['React', 'TypeScript', 'OSINT APIs', 'CSS', 'Permutation Engine'],
-  },
-  {
-    id: 'image-osint',
-    icon: '📸',
-    tag: 'Visual OSINT',
-    title: 'Image Reverse OSINT',
-    desc: 'Visual OSINT & Image Forensic Suite. Upload any photo to extract hidden EXIF metadata, camera device fingerprints, embedded GPS satellite coordinates on maps, and pivot across reverse search engines.',
-    link: '/#/image-osint',
-    tech: ['React', 'TypeScript', 'EXIF Forensics', 'GPS Geocoding', 'Reverse Search'],
-  },
-  {
-    id: 'local-clip-studio',
-    icon: '🎬',
-    tag: 'AI Studio',
-    title: 'Local Clip Studio',
-    desc: 'Local OpusClip clone. Upload video, extract audio, transcribe with Faster-Whisper, analyze hooks with local Ollama, smart-crop to 9:16 vertical using OpenCV, and burn animated subtitles.',
-    link: '/#/local-clip-studio',
-    tech: ['React', 'FastAPI', 'Faster-Whisper', 'OpenCV', 'FFmpeg', 'Ollama'],
   },
 ];
 
@@ -347,15 +307,6 @@ export default function App() {
         } />
 
         <Route path="/consumptioness" element={<Consumptioness />} />
-        <Route path="/haz-backup" element={<HazBackup />} />
-        <Route path="/social-analyzer" element={<SocialAnalyzer />} />
-        <Route path="/phone-tracker" element={<ImageOsint />} />
-        <Route path="/holehe" element={<ImageOsint />} />
-        <Route path="/blackbird" element={<ImageOsint />} />
-        <Route path="/sherlock" element={<ImageOsint />} />
-        <Route path="/email-to-username" element={<ImageOsint />} />
-        <Route path="/image-osint" element={<ImageOsint />} />
-        <Route path="/local-clip-studio" element={<LocalClipStudio />} />
       </Routes>
     </Router>
   );
