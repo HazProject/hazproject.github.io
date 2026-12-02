@@ -1,6 +1,6 @@
 {
-  "versionCode": 103,
-  "versionName": "1.0.0-beta.4",
+  "versionCode": 104,
+  "versionName": "1.0.0-beta.5",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Updated creator credit to Rean\n• Moved Advanced & Fun into their own dedicated Extras & Advanced card\n• Updates & About now contains only Update checker and Credits"
+  "notes": "• True in-app OTA updater: downloads APK inside MiRew with live progress bar and launches the native Android installer directly (no browser needed)\n• Updated creator credit to Rean\n• Clean dedicated Settings cards"
 }
