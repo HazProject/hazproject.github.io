@@ -1,6 +1,6 @@
 {
-  "versionCode": 104,
-  "versionName": "1.0.0-beta.5",
+  "versionCode": 105,
+  "versionName": "1.0.0-beta.6",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• True in-app OTA updater: downloads APK inside MiRew with live progress bar and launches the native Android installer directly (no browser needed)\n• Updated creator credit to Rean\n• Clean dedicated Settings cards"
+  "notes": "• Fixed Front-Screen Touch Guard blocking rear touches after the front screen turns off (now checks PowerManager.isInteractive + live ACTION_SCREEN_OFF/ON + Display state)\n• True in-app OTA updater with live download progress & native installer"
 }
