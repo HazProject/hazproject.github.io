@@ -1,6 +1,6 @@
 {
-  "versionCode": 101,
-  "versionName": "1.0.0-beta.2",
+  "versionCode": 102,
+  "versionName": "1.0.0-beta.3",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Organized Settings into clean dedicated cards: AI Smart Reply, Privacy & Guard, and Updates & About\n• Front-screen touch guard & Banner privacy mode\n• In-app update prompt (Yes, Update / Skip)"
+  "notes": "• Moved Advanced & Fun into their own dedicated Extras & Advanced card\n• Updates & About now contains only Update checker and Credits\n• Organized Settings into clean dedicated cards"
 }
