@@ -1,0 +1,6 @@
+{
+  "versionCode": 100,
+  "versionName": "1.0.0-beta.1",
+  "apkUrl": "https://hazproject.github.io/MiRew.apk",
+  "notes": "• First public beta release of MiRew\n• Matte OLED hardware UI with 6 Clocks & real-time lunar phase\n• 5 Music visualizers + auto-switch & synced lyrics\n• AI Smart Replies (Free keyless AI + Gemini 2.5 Flash)\n• Orbit Ball 50-level gyro roller-coaster game\n• Front-screen touch guard, Banner privacy mode & About/Credits"
+}
