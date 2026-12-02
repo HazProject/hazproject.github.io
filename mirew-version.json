@@ -1,6 +1,6 @@
 {
-  "versionCode": 102,
-  "versionName": "1.0.0-beta.3",
+  "versionCode": 103,
+  "versionName": "1.0.0-beta.4",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Moved Advanced & Fun into their own dedicated Extras & Advanced card\n• Updates & About now contains only Update checker and Credits\n• Organized Settings into clean dedicated cards"
+  "notes": "• Updated creator credit to Rean\n• Moved Advanced & Fun into their own dedicated Extras & Advanced card\n• Updates & About now contains only Update checker and Credits"
 }
