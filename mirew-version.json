@@ -1,6 +1,6 @@
 {
-  "versionCode": 108,
-  "versionName": "1.0.0-beta.9",
+  "versionCode": 109,
+  "versionName": "1.0.0-beta.10",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Added 8 OLED Charging Animations (Auto by Speed, HyperCharge Core, Wireless Induction Ripples, Neon Turbo Ring, Dot Matrix LED Cell, Plasma Surge Bolts, Cyber Wave Tank, Liquid Tube)\n• Automatic real-time charger tier & wattage detection: HyperCharge, Turbo Charge, Wireless Charge, Fast Charge, Quick Charge, Standard USB\n• Built-in Preview Charger Tiers tester right in Look settings"
+  "notes": "• Replaced Orbit Ball with Brain Trick: Crazy Mind — 20 interactive visual trick-puzzle levels (drag objects, uncover hidden secrets, shake-to-solve, hints & auto-saved progress)\n• 8 OLED Charging Animations + Auto HyperCharge/Turbo/Wireless/Fast/Quick tier detection\n• 10 Battery-friendly OLED Background Animations"
 }
