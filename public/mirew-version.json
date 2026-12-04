@@ -1,6 +1,6 @@
 {
-  "versionCode": 109,
-  "versionName": "1.0.0-beta.10",
+  "versionCode": 110,
+  "versionName": "1.0.0-beta.11",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Replaced Orbit Ball with Brain Trick: Crazy Mind — 20 interactive visual trick-puzzle levels (drag objects, uncover hidden secrets, shake-to-solve, hints & auto-saved progress)\n• 8 OLED Charging Animations + Auto HyperCharge/Turbo/Wireless/Fast/Quick tier detection\n• 10 Battery-friendly OLED Background Animations"
+  "notes": "• Fixed tapping ✕ EXIT inside Brain Trick accidentally opening Notifications (game touches now take priority over notification pull & swallow the exit tap's release)\n• Brain Trick: 20 interactive visual trick-puzzle levels\n• 8 OLED Charging Animations & 10 OLED Background Animations"
 }
