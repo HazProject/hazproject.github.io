@@ -1,6 +1,6 @@
 {
-  "versionCode": 107,
-  "versionName": "1.0.0-beta.8",
+  "versionCode": 108,
+  "versionName": "1.0.0-beta.9",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Added 10 brand new battery-friendly OLED Background Animations: Starfield Warp, Midnight Fireflies, Matrix Rain, Sakura Petals, Aurora Waves, Ember Sparks, Constellation, Neon Pulse Grid, Shooting Stars, and Ambient Bokeh\n• Pure OLED black (zero heavy GPU shaders, auto-pauses in Always-On Display)\n• Live preview in Settings"
+  "notes": "• Added 8 OLED Charging Animations (Auto by Speed, HyperCharge Core, Wireless Induction Ripples, Neon Turbo Ring, Dot Matrix LED Cell, Plasma Surge Bolts, Cyber Wave Tank, Liquid Tube)\n• Automatic real-time charger tier & wattage detection: HyperCharge, Turbo Charge, Wireless Charge, Fast Charge, Quick Charge, Standard USB\n• Built-in Preview Charger Tiers tester right in Look settings"
 }
