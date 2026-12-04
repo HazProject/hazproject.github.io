@@ -1,6 +1,6 @@
 {
-  "versionCode": 106,
-  "versionName": "1.0.0-beta.7",
+  "versionCode": 107,
+  "versionName": "1.0.0-beta.8",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed rear screen getting stuck untouchable in Always-On Display when Rear PIN is off (double-tap now immediately wakes out of AOD)\n• Fixed Front-Screen Touch Guard to only block while phone is actively unlocked & interactive on the front display"
+  "notes": "• Added 10 brand new battery-friendly OLED Background Animations: Starfield Warp, Midnight Fireflies, Matrix Rain, Sakura Petals, Aurora Waves, Ember Sparks, Constellation, Neon Pulse Grid, Shooting Stars, and Ambient Bokeh\n• Pure OLED black (zero heavy GPU shaders, auto-pauses in Always-On Display)\n• Live preview in Settings"
 }
