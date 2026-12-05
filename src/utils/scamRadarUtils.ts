@@ -270,30 +270,79 @@ Rules:
 - If it belongs to a verified legitimate company/bank/hospital with no scam reports, set verdict to "SAFE" (score 0-15).
 - If genuinely nothing relevant is found on Google, set verdict to "UNKNOWN" and riskScore to 0. Never invent fake reports.`;
 
-  const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const modelsToTry = ['gemini-3.0-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
   let lastError = 'Gemini Search request failed';
 
-  for (const model of modelsToTry) {
+  // Helper to run generateContent against a specific model name
+  const callModel = async (modelName: string) => {
+    const cleanModel = modelName.replace(/^models\//, '');
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+    return fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        tools: [{ google_search: {} }],
+        generationConfig: {
+          temperature: 0.1,
+        },
+      }),
+    });
+  };
+
+  // Discover available flash models if hardcoded ones fail
+  const discoverModels = async (): Promise<string[]> => {
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`;
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          tools: [{ google_search: {} }],
-          generationConfig: {
-            temperature: 0.1,
-          },
-        }),
-      });
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`
+      );
+      if (!res.ok) return [];
+      const data = await res.json();
+      const models: any[] = data?.models || [];
+      return models
+        .filter(
+          (m) =>
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes('generateContent') &&
+            typeof m.name === 'string' &&
+            /gemini/i.test(m.name) &&
+            /flash/i.test(m.name) &&
+            !/tts|image|audio|lite-preview|embedding/i.test(m.name)
+        )
+        .map((m) => String(m.name).replace(/^models\//, ''))
+        .sort()
+        .reverse();
+    } catch {
+      return [];
+    }
+  };
+
+  const tried = new Set<string>();
+  const queue = [...modelsToTry];
+  let discovered = false;
+
+  while (queue.length > 0) {
+    const model = queue.shift()!;
+    if (tried.has(model)) continue;
+    tried.add(model);
+
+    try {
+      const res = await callModel(model);
 
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         lastError = errBody?.error?.message || `HTTP ${res.status} from ${model}`;
-        // If invalid API key, stop retrying
-        if (res.status === 400 || res.status === 401 || res.status === 403) {
+        // If API key itself is invalid/unauthorized, stop immediately
+        if (res.status === 401 || res.status === 403 || /api key/i.test(lastError)) {
           return { result: null, error: lastError };
+        }
+        // If model not found / deprecated, discover live available models once
+        if (!discovered && (res.status === 404 || /no longer available|not found/i.test(lastError))) {
+          discovered = true;
+          const liveModels = await discoverModels();
+          for (const lm of liveModels) {
+            if (!tried.has(lm)) queue.push(lm);
+          }
         }
         continue;
       }
@@ -559,7 +608,9 @@ export interface RiskAssessment {
 export function calculateRiskScore(
   communityReports: CommunityReport[],
   liveHits: LiveOsintHit[],
-  aiResult: AiWebInvestigation | null
+  aiResult: AiWebInvestigation | null,
+  hasAiKey = false,
+  aiError: string | null = null
 ): RiskAssessment {
   const scamReports = communityReports.filter((r) => r.verdict === 'scam');
   const spamReports = communityReports.filter((r) => r.verdict === 'spam');
@@ -614,12 +665,25 @@ export function calculateRiskScore(
     return {
       score: 0,
       level: 'UNVERIFIED',
-      label: aiResult ? 'No Scam Reports Found on Web' : 'Enable Live Web AI or Check Social Matrix',
-      reasons: aiResult
+      label: aiError
+        ? 'Live AI Search Error — See Below'
+        : aiResult
+        ? 'No Scam Reports Found on Web'
+        : hasAiKey
+        ? 'Scanning / No Public Hits Yet'
+        : 'Enable Live Web AI or Check Social Matrix',
+      reasons: aiError
+        ? [
+            'Live Google AI Search encountered an error (see Live Google AI Report tab).',
+            'You can still use the Social & Web Matrix below to check Facebook, Threads, X & Truecaller directly.',
+          ]
+        : aiResult
         ? [
             'Live Google Search did not find scam reports for this number.',
             'Private Facebook groups & WhatsApp chats are not indexed by Google — check Facebook Direct Search below.',
           ]
+        : hasAiKey
+        ? ['No community reports or Reddit hits found yet.']
         : [
             'No community reports or Reddit hits found yet.',
             'Connect a free Gemini API key above to enable live Google Search across spam DBs (WhoCallsMe, Tellows, Truecaller web, Facebook, Threads, X) automatically.',

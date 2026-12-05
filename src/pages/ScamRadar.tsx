@@ -266,7 +266,9 @@ export default function ScamRadar() {
     }
   };
 
-  const risk = normalized ? calculateRiskScore(communityReports, liveHits, aiResult) : null;
+  const risk = normalized
+    ? calculateRiskScore(communityReports, liveHits, aiResult, !!geminiKey, aiError)
+    : null;
   const searchMatrix = normalized ? buildPlatformSearchLinks(normalized) : null;
 
   return (
