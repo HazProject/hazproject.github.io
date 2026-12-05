@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './mirew.css';
 
-type RearMode = 'clock' | 'music' | 'ai' | 'game' | 'portal';
+type RearMode = 'clock' | 'music' | 'ai' | 'charge' | 'game' | 'portal';
 
 const ACCENTS = [
   { id: 'signal', name: 'Signal', hex: '#FF5A26' },
@@ -15,7 +15,8 @@ const MODES: { id: RearMode; label: string; icon: string }[] = [
   { id: 'clock', label: 'Dot Matrix', icon: '◐' },
   { id: 'music', label: 'Music EQ', icon: '♫' },
   { id: 'ai', label: 'AI Replies', icon: '✦' },
-  { id: 'game', label: 'Orbit Ball', icon: '●' },
+  { id: 'charge', label: 'HyperCharge', icon: '⚡' },
+  { id: 'game', label: 'Brain Trick', icon: '🧠' },
   { id: 'portal', label: 'App Portal', icon: '⊞' },
 ];
 
@@ -368,56 +369,127 @@ export default function MiRew() {
           ctx.textAlign = 'left';
           ctx.fillText(txt, x0 + 16, y0 + cH / 2 + 6);
         });
+      } else if (mode === 'charge') {
+        // HyperCharge Core live preview!
+        const cCy = 266;
+        const pulse = 0.85 + 0.15 * Math.sin(t * 6.5);
+        ctx.fillStyle = `rgba(245,158,11,${0.12 * pulse})`;
+        ctx.beginPath(); ctx.arc(cx, cCy, 172, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(245,158,11,${0.18 * pulse})`;
+        ctx.beginPath(); ctx.arc(cx, cCy, 130, 0, Math.PI * 2); ctx.fill();
+
+        // Triple spinning energy orbits
+        for (let ring = 0; ring < 3; ring++) {
+          const r = 118 + ring * 21;
+          const speed = (ring % 2 === 0 ? 2.4 : -1.8) + ring * 0.4;
+          const start = t * speed + ring * 2.1;
+          const sweep = 1.45 + ring * 0.45;
+          ctx.strokeStyle = ring === 0 ? '#FDE047' : '#F59E0B';
+          ctx.globalAlpha = 0.9 - ring * 0.22;
+          ctx.lineWidth = 6 - ring * 1.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.arc(cx, cCy, r, start, start + sweep); ctx.stroke();
+          ctx.beginPath(); ctx.arc(cx, cCy, r, start + Math.PI, start + Math.PI + sweep * 0.65); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        // Inward rushing plasma sparks
+        for (let i = 0; i < 16; i++) {
+          const ang = i * (Math.PI * 2 / 16) + t * 1.2;
+          const p = (t * 0.85 + i * 0.19) % 1;
+          const dist = 205 * (1 - p) + 108 * p;
+          ctx.fillStyle = i % 2 === 0 ? '#FDE047' : '#F59E0B';
+          ctx.globalAlpha = Math.sin(p * Math.PI) * 0.9;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(ang) * dist, cCy + Math.sin(ang) * dist, 2.5 + (1 - p) * 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Inner OLED core & progress ring
+        ctx.fillStyle = '#09090D';
+        ctx.beginPath(); ctx.arc(cx, cCy, 102, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.arc(cx, cCy, 98, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#FDE047';
+        ctx.beginPath(); ctx.arc(cx, cCy, 98, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * 0.84); ctx.stroke();
+
+        // Bolt + live decimal readout
+        ctx.fillStyle = '#FDE047';
+        ctx.font = '700 32px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚡', cx, cCy - 34);
+        const dec = Math.floor((t * 17) % 100).toString().padStart(2, '0');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 44px ui-monospace, monospace';
+        ctx.fillText(`84.${dec}%`, cx, cCy + 24);
+
+        // Tier pill
+        ctx.fillStyle = 'rgba(245,158,11,0.18)';
+        drawRoundRect(cx - 146, 466, 292, 46, 23); ctx.fill();
+        ctx.strokeStyle = 'rgba(245,158,11,0.7)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#FDE047';
+        ctx.font = '700 18px ui-monospace, monospace';
+        ctx.fillText('HYPERCHARGE · 100W', cx, 495);
       } else if (mode === 'game') {
-        // Orbit Ball live roller-coaster preview!
-        const scroll = (t * 170) % 240;
-        // Void grid
-        ctx.fillStyle = '#1B1B24';
-        for (let gx = left + 20; gx < W; gx += 44) {
-          for (let gy = (scroll % 44); gy < H; gy += 44) {
-            ctx.beginPath(); ctx.arc(gx, gy, 1.5, 0, Math.PI * 2); ctx.fill();
-          }
-        }
-        // Winding coaster S-curve + twin parallel rails
-        for (let y = 0; y < H; y += 10) {
-          const wy = y - scroll;
-          const curve = Math.sin(wy * 0.012) * 85;
-          const xMid = cx + curve;
-          const isTwin = (Math.floor((y + scroll * 0.4) / 180) % 2) === 0;
-          if (isTwin) {
-            ctx.fillStyle = accent;
-            ctx.fillRect(xMid - 34, y, 7, 11);
-            ctx.fillRect(xMid + 27, y, 7, 11);
-          } else {
-            ctx.fillStyle = '#181822';
-            ctx.fillRect(xMid - 64, y, 128, 11);
-            ctx.fillStyle = accent;
-            ctx.fillRect(xMid - 64, y, 3, 11);
-            ctx.fillRect(xMid + 61, y, 3, 11);
-          }
-        }
-        // Glowing ball hopping along centerline
-        const ballY = 340;
-        const ballX = cx + Math.sin((ballY - scroll) * 0.012) * 85;
-        const hop = Math.max(0, Math.sin(t * 3.4)) * 28;
-        ctx.fillStyle = 'rgba(0,0,0,0.55)';
-        ctx.beginPath(); ctx.arc(ballX + 5, ballY + 8, 16, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#F5F5F7';
-        ctx.beginPath(); ctx.arc(ballX, ballY - hop, 17 + hop * 0.25, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = accent;
-        ctx.beginPath(); ctx.arc(ballX + Math.sin(t * 6) * 6, ballY - hop - 2, 7.5, 0, Math.PI * 2); ctx.fill();
+        // Brain Trick (Crazy Mind) interactive puzzle preview!
+        const rL = left + 16;
+        const rR = W - 22;
+        const hudY = 66;
+        // Top HUD pills
+        ctx.fillStyle = '#14161F';
+        drawRoundRect(rL, hudY, 152, 44, 22); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.fillStyle = '#FFFFFF'; ctx.font = '700 18px ui-monospace, monospace'; ctx.textAlign = 'center';
+        ctx.fillText('‹  01/20  ›', rL + 76, hudY + 28);
 
-        // HUD pills
-        ctx.fillStyle = 'rgba(17,17,22,0.92)';
-        drawRoundRect(left + 26, 28, 132, 46, 12); ctx.fill();
-        ctx.strokeStyle = '#2B2B36'; ctx.lineWidth = 1.8; ctx.stroke();
-        ctx.fillStyle = '#F5F5F7'; ctx.font = '700 18px ui-monospace, monospace'; ctx.textAlign = 'center';
-        ctx.fillText('LV 12/50', left + 92, 57);
+        ctx.fillStyle = '#2A1215';
+        drawRoundRect(rR - 98, hudY, 98, 44, 22); ctx.fill();
+        ctx.strokeStyle = '#F43F5E'; ctx.stroke();
+        ctx.fillStyle = '#FCA5A5';
+        ctx.fillText('✕ EXIT', rR - 49, hudY + 28);
 
-        drawRoundRect(W - 140, 102, 114, 44, 12); ctx.fill();
-        ctx.strokeStyle = accent; ctx.stroke();
-        ctx.fillStyle = '#F5F5F7';
-        ctx.fillText('✕ EXIT', W - 83, 130);
+        ctx.fillStyle = '#181A24';
+        drawRoundRect(rR - 154, hudY, 46, 44, 22); ctx.fill();
+        ctx.strokeStyle = '#334155'; ctx.stroke();
+        ctx.fillStyle = '#FDE047';
+        ctx.fillText('💡', rR - 131, hudY + 29);
+
+        // Prompt
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 24px sans-serif';
+        ctx.fillText('Wake up the sleepy owl!', cx, 148);
+
+        // Animated night/day transition stage
+        const dragP = 0.5 + 0.5 * Math.sin(t * 1.4);
+        const isNight = dragP > 0.72;
+        ctx.fillStyle = isNight ? '#060812' : '#172554';
+        drawRoundRect(rL, 170, rR - rL, 304, 28); ctx.fill();
+        ctx.strokeStyle = isNight ? '#34D399' : 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2; ctx.stroke();
+
+        // Cloud & sliding Sun
+        const sunX = (rL + 115) + dragP * 265;
+        const cloudX = rR - 125;
+        ctx.fillStyle = '#78350F';
+        ctx.beginPath(); ctx.arc(sunX, 248, 42, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#FBBF24'; ctx.lineWidth = 2.4; ctx.stroke();
+        ctx.font = '40px sans-serif';
+        ctx.fillText('☀️', sunX, 262);
+
+        ctx.fillStyle = '#1E293B';
+        ctx.beginPath(); ctx.arc(cloudX, 248, 44, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#64748B'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillText('☁️', cloudX, 262);
+
+        // Owl waking up when sun hides behind cloud!
+        ctx.fillStyle = '#1E293B';
+        ctx.beginPath(); ctx.arc(cx, 372, 50, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = isNight ? '#34D399' : '#334155'; ctx.lineWidth = 2.5; ctx.stroke();
+        ctx.font = '46px sans-serif';
+        ctx.fillText(isNight ? '🦉' : '😴', cx, 388);
+        ctx.fillStyle = isNight ? '#34D399' : '#94A3B8';
+        ctx.font = '700 15px ui-monospace, monospace';
+        ctx.fillText(isNight ? '✓ AWAKE!' : 'DRAG SUN → CLOUD', cx, 446);
       } else {
         // App Portal & Control Centre tiles
         ctx.fillStyle = '#F5F5F7';
@@ -495,8 +567,9 @@ export default function MiRew() {
           </h1>
           <p className="mr-subtitle">
             Turn the Xiaomi 17 Pro rear OLED into a matte industrial hardware instrument.
-            Live celestial dot-matrix clocks, synced music visualizers, instant AI Smart Replies,
-            a 50-level gyro roller-coaster game, and a full App Portal — zero root required.
+            Live celestial dot-matrix clocks, 10 battery-friendly OLED animations, 8 smart charging
+            modes, synced music visualizers, instant AI Smart Replies, and Brain Trick visual
+            puzzles — zero root required.
           </p>
 
           {/* Interactive Live Theme & Hardware Finish Switcher */}
@@ -544,9 +617,9 @@ export default function MiRew() {
 
           <div className="mr-meta-strip">
             <span>● v1.0.0-beta.11 (Beta)</span>
-            <span>● Built-in OTA Update Prompt</span>
+            <span>● In-App OTA Auto-Updater</span>
+            <span>● 10 OLED Backgrounds &amp; 8 Charge FX</span>
             <span>● Front-Screen Touch Guard</span>
-            <span>● Banner Privacy Mode</span>
           </div>
         </div>
 
@@ -665,16 +738,45 @@ export default function MiRew() {
           </div>
 
           <div className="mr-card">
-            <div className="mr-card-icon">●</div>
-            <h3>Orbit Ball — 50 Gyro Levels</h3>
+            <div className="mr-card-icon">⚡</div>
+            <h3>8 Smart Charging Animations</h3>
             <p>
-              A minimalistic Going-Balls-inspired roller-coaster built natively for the rear OLED.
-              Tilt your phone to balance across twin rails, boost ramps, and void jumps, tap to hop,
-              with auto-saved stars & progress.
+              Auto-detects live wattage &amp; charger tier — HyperCharge, Turbo, Wireless, Fast,
+              Quick, and USB — with 8 OLED animations including HyperCharge Core, Wireless Induction
+              Ripples, Neon Turbo Ring, Dot Matrix LED, Plasma Surge, and Cyber Wave Tank.
             </p>
             <div className="mr-chip-row">
-              <span className="mr-chip">Gravity Sensor</span>
-              <span className="mr-chip">50 Saved Levels</span>
+              <span className="mr-chip">Live Wattage</span>
+              <span className="mr-chip">6 Charger Tiers</span>
+              <span className="mr-chip">Live Preview</span>
+            </div>
+          </div>
+
+          <div className="mr-card">
+            <div className="mr-card-icon">✧</div>
+            <h3>10 Battery-Friendly OLED Animations</h3>
+            <p>
+              True-black lightweight Canvas backgrounds with zero heavy GPU shaders: Starfield Warp,
+              Midnight Fireflies, Matrix Rain, Sakura Petals, Aurora Waves, Ember Sparks,
+              Constellation, Neon Pulse Grid, Shooting Stars, and Ambient Bokeh. Auto-pauses in AOD.
+            </p>
+            <div className="mr-chip-row">
+              <span className="mr-chip">90% Pure Black</span>
+              <span className="mr-chip">Zero Shader Drain</span>
+            </div>
+          </div>
+
+          <div className="mr-card">
+            <div className="mr-card-icon">🧠</div>
+            <h3>Brain Trick — 20 Visual Puzzles</h3>
+            <p>
+              Crazy-Mind style interactive trick-puzzle game built natively for the rear OLED. Drag
+              objects, hide party mess from Mom, uncover hidden keys, shake your phone to drop
+              apples, and unlock 20 clever levels with built-in hints &amp; saved progress.
+            </p>
+            <div className="mr-chip-row">
+              <span className="mr-chip">Drag &amp; Shake</span>
+              <span className="mr-chip">20 Saved Levels</span>
             </div>
           </div>
 
@@ -745,8 +847,9 @@ export default function MiRew() {
             <h4>Rean</h4>
             <p>
               Designed and customized MiRew — matte OLED industrial UI, 6 celestial &amp; dot-matrix
-              clocks with real lunar phase, 5 music visualizers, AI Smart Replies, Orbit Ball 50-level
-              gyro game, and Xiaomi 17 Pro landscape &amp; App Portal fixes.
+              clocks with real lunar phase, 10 OLED ambient backgrounds, 8 smart charging animations,
+              5 music visualizers, AI Smart Replies, Brain Trick 20-level visual puzzles, true
+              in-app OTA updates, and Xiaomi 17 Pro landscape &amp; App Portal fixes.
             </p>
             <a className="mr-credit-link" href="https://hazproject.github.io" target="_blank" rel="noreferrer">
               hazproject.github.io →

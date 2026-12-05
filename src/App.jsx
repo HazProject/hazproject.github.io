@@ -92,7 +92,7 @@ const PROJECTS = [
     icon: '📱',
     tag: 'Android',
     title: 'MiRew',
-    desc: 'Matte OLED rear-display companion for Xiaomi 17 Pro. Features 6 celestial & dot-matrix clocks with real lunar phase, 5 music visualizers, AI Smart Replies, a 50-level gyro roller-coaster game, and App Portal.',
+    desc: 'Matte OLED rear-display companion for Xiaomi 17 Pro. Features 6 celestial & dot-matrix clocks with real lunar phase, 10 OLED ambient backgrounds, 8 smart charging animations, 5 music visualizers, AI Smart Replies, Brain Trick puzzles, and App Portal.',
     link: '/#/mirew',
     tech: ['Kotlin', 'Shizuku', 'AGSL Shaders', 'Gemini AI', 'Xiaomi 17 Pro'],
   },
