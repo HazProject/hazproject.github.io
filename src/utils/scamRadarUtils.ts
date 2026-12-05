@@ -376,28 +376,43 @@ export async function searchWebAutoFetch(
 }
 
 // ==========================================
-// LIVE INTERNET AI SEARCH (Gemini + Google Search Grounding)
-// Searches Google across Facebook, Threads, X, Reddit, TikTok,
-// Truecaller web snippets, Tellows, WhoCallsMe, forums & scam DBs
+// LIVE INTERNET AI ANALYZER (Gemini 3.5 Flash)
+// When Serper/Worker hits are provided, Gemini analyzes the exact
+// live web/social/spam-DB results directly (fast, zero grounding errors).
+// Otherwise falls back to Gemini Google Search Grounding.
 // ==========================================
 export async function searchInternetWithGemini(
   phone: NormalizedPhone,
-  apiKey: string
+  apiKey: string,
+  fetchedHits: LiveOsintHit[] = []
 ): Promise<{ result: AiWebInvestigation | null; error?: string }> {
   const cleanKey = apiKey.trim();
   if (!cleanKey) return { result: null };
 
   const variantsText = phone.variants.join(' | ');
+  const hasFetchedHits = fetchedHits.length > 0;
+
+  const hitsContext = hasFetchedHits
+    ? `\nHere are the ${fetchedHits.length} LIVE Google/Social/Spam-DB search results just fetched for this number:\n` +
+      fetchedHits
+        .slice(0, 12)
+        .map(
+          (h, i) =>
+            `${i + 1}. [${h.platform}] ${h.title}\n   URL: ${h.url}\n   Snippet: ${h.snippet}`
+        )
+        .join('\n')
+    : '';
+
   const prompt = `You are a phone-number scam & OSINT investigator.
-Search Google thoroughly for this phone number from ${phone.country.name} in ALL of these formats:
-${variantsText}
+Analyze this phone number from ${phone.country.name} (formats: ${variantsText}).
+${hitsContext}
+${
+  hasFetchedHits
+    ? 'Carefully read ALL the search results above (including Facebook, Threads, X, Reddit, TikTok, Truecaller, WhoCallsMe, Tellows, Whoscall, JunkCall, and web pages) to determine if this number is a scammer, spam/telemarketer/debt collector, or a legitimate business.'
+    : 'Search Google thoroughly across spam directories (Truecaller, WhoCallsMe, Tellows, Whoscall, JunkCall) and social media (Facebook, Threads, X, Reddit, TikTok, Lowyat) for this number.'
+}
 
-Check for any reports, warnings, or listings across:
-- Caller ID & spam directories (Truecaller, WhoCallsMe, Tellows, ShouldIAnswer, Sync.me, Whoscall, JunkCall, PhoneNumberList, etc.)
-- Social media posts & scam groups (Facebook, Threads, X/Twitter, Reddit, TikTok, Instagram, Lowyat Forum, Cari, Telegram)
-- Official business or bank/government hotlines (to verify if it is actually a legitimate company or spoofed)
-
-After searching, respond ONLY with a valid JSON object (no markdown fences) in this exact format:
+Respond ONLY with a valid JSON object (no markdown fences) in this exact format:
 {
   "verdict": "SCAM" | "SPAM" | "SUSPICIOUS" | "SAFE" | "UNKNOWN",
   "riskScore": <integer 0 to 100>,
@@ -408,31 +423,38 @@ After searching, respond ONLY with a valid JSON object (no markdown fences) in t
 }
 
 Rules:
-- If spam/scam databases (like WhoCallsMe, Tellows, Truecaller, Whoscall, JunkCall, Facebook, Reddit, Lowyat) report this number as scam, fraud, telemarketer, or spam, set verdict to "SCAM" (score 75-98) or "SPAM" (score 45-70) accordingly.
+- If spam/scam databases or social posts report this number as scam, fraud, penipu, Macau scam, or impersonation, set verdict to "SCAM" (score 75-98).
+- If reported as telemarketer, debt collector, insurance/loan promoter, or nuisance spam, set verdict to "SPAM" (score 45-70).
 - If it belongs to a verified legitimate company/bank/hospital with no scam reports, set verdict to "SAFE" (score 0-15).
-- If genuinely nothing relevant is found on Google, set verdict to "UNKNOWN" and riskScore to 0. Never invent fake reports.`;
+- If results are unrelated or nothing relevant is found, set verdict to "UNKNOWN" and riskScore to 0. Never invent fake reports.`;
 
-  const modelsToTry = ['gemini-3.0-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
+  const modelsToTry = [
+    'gemini-3.5-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.0-flash',
+    'gemini-3-flash-preview',
+  ];
   let lastError = 'Gemini Search request failed';
 
-  // Helper to run generateContent against a specific model name
-  const callModel = async (modelName: string) => {
+  const callModel = async (modelName: string, useSearchTool: boolean) => {
     const cleanModel = modelName.replace(/^models\//, '');
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${cleanModel}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+    const body: any = {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.1,
+      },
+    };
+    if (useSearchTool) {
+      body.tools = [{ google_search: {} }];
+    }
     return fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        tools: [{ google_search: {} }],
-        generationConfig: {
-          temperature: 0.1,
-        },
-      }),
+      body: JSON.stringify(body),
     });
   };
 
-  // Discover available flash models if hardcoded ones fail
   const discoverModels = async (): Promise<string[]> => {
     try {
       const res = await fetch(
@@ -449,11 +471,10 @@ Rules:
             typeof m.name === 'string' &&
             /gemini/i.test(m.name) &&
             /flash/i.test(m.name) &&
-            !/tts|image|audio|lite-preview|embedding/i.test(m.name)
+            !/tts|image|audio|embedding|1\.5|2\.0/i.test(m.name)
         )
         .map((m) => String(m.name).replace(/^models\//, ''))
-        .sort()
-        .reverse();
+        .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
     } catch {
       return [];
     }
@@ -469,16 +490,24 @@ Rules:
     tried.add(model);
 
     try {
-      const res = await callModel(model);
+      // Only attach Google Search grounding tool if we don't already have Serper hits
+      let res = await callModel(model, !hasFetchedHits);
+
+      // If search tool caused a 400 error on this model, retry without tool
+      if (!res.ok && !hasFetchedHits && res.status === 400) {
+        const checkErr = await res.clone().json().catch(() => ({}));
+        const msg = checkErr?.error?.message || '';
+        if (/tool|search|grounding/i.test(msg)) {
+          res = await callModel(model, false);
+        }
+      }
 
       if (!res.ok) {
         const errBody = await res.json().catch(() => ({}));
         lastError = errBody?.error?.message || `HTTP ${res.status} from ${model}`;
-        // If API key itself is invalid/unauthorized, stop immediately
         if (res.status === 401 || res.status === 403 || /api key/i.test(lastError)) {
           return { result: null, error: lastError };
         }
-        // If model not found / deprecated, discover live available models once
         if (!discovered && (res.status === 404 || /no longer available|not found/i.test(lastError))) {
           discovered = true;
           const liveModels = await discoverModels();
@@ -494,7 +523,7 @@ Rules:
       const rawText: string =
         candidate?.content?.parts?.map((p: any) => p.text || '').join('\n') || '';
 
-      // Extract real Google Search grounding sources
+      // Combine grounding sources (if any) with Serper sources
       const groundingMeta = candidate?.groundingMetadata;
       const chunks = groundingMeta?.groundingChunks || [];
       const seenUrls = new Set<string>();
@@ -507,9 +536,16 @@ Rules:
           sources.push({ title, url: uri });
         }
       }
+      if (sources.length === 0 && hasFetchedHits) {
+        for (const h of fetchedHits.slice(0, 8)) {
+          if (h.url && !seenUrls.has(h.url)) {
+            seenUrls.add(h.url);
+            sources.push({ title: `[${h.platform}] ${h.title}`, url: h.url });
+          }
+        }
+      }
       const searchQueriesUsed: string[] = groundingMeta?.webSearchQueries || [];
 
-      // Parse JSON block from model output
       let parsed: any = null;
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
@@ -540,7 +576,6 @@ Rules:
         };
       }
 
-      // Fallback if model returned plain text
       const kws = detectScamKeywords(rawText);
       return {
         result: {
@@ -548,14 +583,14 @@ Rules:
           riskScore: kws.length >= 2 ? 55 : 10,
           callerIdentity: 'Unknown',
           scamType: kws.length > 0 ? kws.slice(0, 3).join(', ') : 'None detected',
-          summary: rawText.slice(0, 400) || 'Search completed.',
+          summary: rawText.slice(0, 400) || 'Analysis completed.',
           findings: [],
           sources,
           searchQueriesUsed,
         },
       };
     } catch (err: any) {
-      lastError = err?.message || 'Network error calling Gemini Search';
+      lastError = err?.message || 'Network error calling Gemini';
     }
   }
 

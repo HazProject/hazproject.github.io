@@ -199,15 +199,10 @@ export default function ScamRadar() {
       ? searchWebAutoFetch(norm, { workerUrl, serperKey })
       : Promise.resolve({ hits: [] as LiveOsintHit[], error: undefined });
 
-    const aiPromise = geminiKey.trim()
-      ? searchInternetWithGemini(norm, geminiKey)
-      : Promise.resolve({ result: null as AiWebInvestigation | null, error: undefined });
-
-    const [reports, webRes, redditRes, aiRes] = await Promise.all([
+    const [reports, webRes, redditRes] = await Promise.all([
       dbPromise,
       webPromise,
       searchRedditForNumber(norm),
-      aiPromise,
     ]);
 
     // Merge & deduplicate auto-fetched web hits + Reddit hits
@@ -223,6 +218,20 @@ export default function ScamRadar() {
       if (a.isScamSignal !== b.isScamSignal) return a.isScamSignal ? -1 : 1;
       return b.matchedKeywords.length - a.matchedKeywords.length;
     });
+
+    // Show live results immediately while Gemini analyzes them
+    setCommunityReports(reports);
+    setLiveHits(mergedHits);
+
+    let aiRes: { result: AiWebInvestigation | null; error?: string } = { result: null };
+    if (geminiKey.trim()) {
+      setScanStatus(
+        mergedHits.length > 0
+          ? `Analyzing ${mergedHits.length} live web & social results with Gemini 3.5 AI...`
+          : 'Running Gemini 3.5 AI web analysis...'
+      );
+      aiRes = await searchInternetWithGemini(norm, geminiKey, mergedHits);
+    }
 
     const notes: string[] = [];
     if (webRes.error) notes.push(`Auto-Search Engine: ${webRes.error}`);
