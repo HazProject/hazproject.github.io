@@ -102,9 +102,9 @@ const PROJECTS = [
     icon: '🛡️',
     tag: 'OSINT',
     title: 'ScamRadar',
-    desc: 'Cross-platform scam phone number lookup & screenshot OCR scanner. Searches live public threads, Firebase community reports, and crafts precision OSINT dorks for Facebook, Threads, X, TikTok & PDRM Semak Mule.',
+    desc: 'Internet-wide scam phone number detector. Uses live Google Search AI grounding to scan Facebook, Threads, X, Reddit, Truecaller snippets, Tellows, WhoCallsMe & community reports in one lookup.',
     link: '/#/scamradar',
-    tech: ['React', 'Firebase', 'Tesseract OCR', 'Reddit API', 'OSINT'],
+    tech: ['React', 'Gemini Search AI', 'Firebase', 'Reddit API', 'OSINT'],
   },
 ];
 

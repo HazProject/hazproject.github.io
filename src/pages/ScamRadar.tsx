@@ -1,12 +1,10 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ShieldAlert,
   ShieldCheck,
   ShieldQuestion,
   Search,
-  Upload,
-  ScanText,
   ExternalLink,
   Copy,
   Check,
@@ -18,9 +16,9 @@ import {
   ArrowLeft,
   Loader2,
   Sparkles,
-  Phone,
-  Image as ImageIcon,
+  KeyRound,
   X,
+  Radar,
 } from 'lucide-react';
 import {
   collection,
@@ -41,54 +39,48 @@ import {
   REPORT_PLATFORMS,
   NormalizedPhone,
   LiveOsintHit,
+  AiWebInvestigation,
   CommunityReport,
   normalizePhoneNumber,
-  extractPhoneNumbersFromText,
-  detectScamKeywords,
+  searchInternetWithGemini,
   searchRedditForNumber,
-  searchHackerNewsForNumber,
   buildPlatformSearchLinks,
   calculateRiskScore,
 } from '../utils/scamRadarUtils';
 import './scamRadar.css';
 
-type InputTab = 'lookup' | 'ocr';
-type ResultTab = 'social' | 'osint' | 'community';
+type ResultTab = 'ai' | 'social' | 'osint' | 'community';
+
+const GEMINI_KEY_STORAGE = 'scamradar_gemini_api_key';
 
 export default function ScamRadar() {
-  const [inputTab, setInputTab] = useState<InputTab>('lookup');
   const [countryCode, setCountryCode] = useState('+60');
   const [phoneInput, setPhoneInput] = useState('');
+
+  // Gemini Live Google Search API Key (stored locally in user's browser)
+  const [geminiKey, setGeminiKey] = useState(() => localStorage.getItem(GEMINI_KEY_STORAGE) || '');
+  const [showKeyInput, setShowKeyInput] = useState(false);
+  const [tempKey, setTempKey] = useState('');
 
   // Active scan state
   const [isScanning, setIsScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState('');
   const [normalized, setNormalized] = useState<NormalizedPhone | null>(null);
+  const [aiResult, setAiResult] = useState<AiWebInvestigation | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [liveHits, setLiveHits] = useState<LiveOsintHit[]>([]);
   const [osintNotes, setOsintNotes] = useState<string[]>([]);
   const [communityReports, setCommunityReports] = useState<CommunityReport[]>([]);
   const [recentReports, setRecentReports] = useState<CommunityReport[]>([]);
-  const [resultTab, setResultTab] = useState<ResultTab>('social');
+  const [resultTab, setResultTab] = useState<ResultTab>('ai');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  // OCR state
-  const [ocrImageUrl, setOcrImageUrl] = useState<string | null>(null);
-  const [ocrProgress, setOcrProgress] = useState(0);
-  const [ocrStatus, setOcrStatus] = useState('');
-  const [isOcrRunning, setIsOcrRunning] = useState(false);
-  const [ocrText, setOcrText] = useState('');
-  const [ocrNumbers, setOcrNumbers] = useState<string[]>([]);
-  const [ocrKeywords, setOcrKeywords] = useState<string[]>([]);
-  const [showRawOcr, setShowRawOcr] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Report modal/form state
+  // Report form state
   const [showReportForm, setShowReportForm] = useState(false);
   const [reportVerdict, setReportVerdict] = useState<'scam' | 'spam' | 'safe'>('scam');
   const [reportCategory, setReportCategory] = useState(SCAM_CATEGORIES[0]);
   const [reportPlatform, setReportPlatform] = useState('Facebook');
   const [reportDesc, setReportDesc] = useState('');
-  const [reportOcrEvidence, setReportOcrEvidence] = useState('');
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [reportFeedback, setReportFeedback] = useState<string | null>(null);
   const [upvotedIds, setUpvotedIds] = useState<Record<string, boolean>>({});
@@ -112,7 +104,7 @@ export default function ScamRadar() {
       }));
       setRecentReports(items);
     } catch {
-      // Collection may be empty or offline — fail silently
+      // ignore if empty or offline
     }
   };
 
@@ -122,26 +114,49 @@ export default function ScamRadar() {
     setTimeout(() => setCopiedKey(null), 1800);
   };
 
-  // Run full lookup pipeline
-  const runLookup = useCallback(async (rawNumber: string, overrideCountry?: string, keepOcrKeywords = false) => {
+  const saveGeminiKey = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = tempKey.trim();
+    if (trimmed) {
+      localStorage.setItem(GEMINI_KEY_STORAGE, trimmed);
+      setGeminiKey(trimmed);
+    } else {
+      localStorage.removeItem(GEMINI_KEY_STORAGE);
+      setGeminiKey('');
+    }
+    setShowKeyInput(false);
+  };
+
+  const clearGeminiKey = () => {
+    localStorage.removeItem(GEMINI_KEY_STORAGE);
+    setGeminiKey('');
+    setTempKey('');
+    setShowKeyInput(false);
+  };
+
+  const runLookup = useCallback(async (rawNumber: string, overrideCountry?: string, overrideKey?: string) => {
     const norm = normalizePhoneNumber(rawNumber, overrideCountry || countryCode);
     if (!norm) return;
+
+    const activeKey = overrideKey !== undefined ? overrideKey : geminiKey;
 
     setNormalized(norm);
     setPhoneInput(rawNumber);
     setIsScanning(true);
+    setAiResult(null);
+    setAiError(null);
     setLiveHits([]);
     setOsintNotes([]);
     setCommunityReports([]);
     setShowReportForm(false);
     setReportFeedback(null);
-    if (!keepOcrKeywords) {
-      setOcrKeywords([]);
-    }
 
-    setScanStatus('Querying ScamRadar community database...');
+    setScanStatus(
+      activeKey
+        ? 'Searching Google (Facebook, Threads, X, Reddit, Truecaller, Tellows, WhoCallsMe) & Community DB...'
+        : 'Searching Community DB & Reddit public threads...'
+    );
 
-    // 1. Query Firestore community reports
     const dbPromise = (async () => {
       try {
         const q = query(
@@ -149,119 +164,58 @@ export default function ScamRadar() {
           where('phoneKey', '==', norm.canonicalKey)
         );
         const snap = await getDocs(q);
-        const reports: CommunityReport[] = snap.docs
+        return snap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<CommunityReport, 'id'>) }))
           .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        return reports;
       } catch {
         return [];
       }
     })();
 
-    // 2. Query public live OSINT sources in parallel
-    setScanStatus('Scanning Reddit, Hacker News & community reports...');
-    const [reports, redditRes, hnRes] = await Promise.all([
+    const aiPromise = activeKey
+      ? searchInternetWithGemini(norm, activeKey)
+      : Promise.resolve({ result: null as AiWebInvestigation | null, error: undefined });
+
+    const [reports, redditRes, aiRes] = await Promise.all([
       dbPromise,
       searchRedditForNumber(norm),
-      searchHackerNewsForNumber(norm),
+      aiPromise,
     ]);
 
-    const combinedHits = [...redditRes.hits, ...hnRes.hits].sort((a, b) => {
+    const sortedHits = [...redditRes.hits].sort((a, b) => {
       if (a.isScamSignal !== b.isScamSignal) return a.isScamSignal ? -1 : 1;
-      return b.score - a.score;
+      return (b.score || 0) - (a.score || 0);
     });
 
     const notes: string[] = [];
-    if (redditRes.error) notes.push(`Reddit live API: ${redditRes.error} (use the Reddit Google Index button in Social Matrix instead).`);
-    if (hnRes.error) notes.push(`Hacker News API: ${hnRes.error}`);
+    if (redditRes.error) {
+      notes.push(`Reddit live API: ${redditRes.error} (use Reddit Google Index in the Social Matrix).`);
+    }
 
     setCommunityReports(reports);
-    setLiveHits(combinedHits);
+    setLiveHits(sortedHits);
     setOsintNotes(notes);
+    setAiResult(aiRes.result);
+    setAiError(aiRes.error || null);
     setIsScanning(false);
     setScanStatus('');
 
-    // Auto-select the most useful tab
-    if (reports.length > 0) {
+    if (aiRes.result) {
+      setResultTab('ai');
+    } else if (reports.length > 0) {
       setResultTab('community');
-    } else if (combinedHits.length > 0) {
+    } else if (sortedHits.length > 0) {
       setResultTab('osint');
     } else {
       setResultTab('social');
     }
-  }, [countryCode]);
+  }, [countryCode, geminiKey]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!phoneInput.trim()) return;
-    runLookup(phoneInput, countryCode, false);
+    runLookup(phoneInput, countryCode);
   };
-
-  // Real client-side OCR using tesseract.js
-  const processScreenshotFile = useCallback(async (file: File) => {
-    if (!file.type.startsWith('image/')) return;
-    const previewUrl = URL.createObjectURL(file);
-    setOcrImageUrl(previewUrl);
-    setIsOcrRunning(true);
-    setOcrProgress(5);
-    setOcrStatus('Loading Tesseract OCR engine...');
-    setOcrText('');
-    setOcrNumbers([]);
-    setOcrKeywords([]);
-
-    try {
-      const Tesseract = await import('tesseract.js');
-      const result = await Tesseract.recognize(file, 'eng', {
-        logger: (m) => {
-          if (m.status === 'recognizing text') {
-            setOcrStatus('Reading text & phone numbers from screenshot...');
-            setOcrProgress(Math.round((m.progress || 0) * 100));
-          } else if (m.status) {
-            setOcrStatus(m.status);
-          }
-        },
-      });
-
-      const text = result.data.text || '';
-      const numbers = extractPhoneNumbersFromText(text);
-      const keywords = detectScamKeywords(text);
-
-      setOcrText(text);
-      setOcrNumbers(numbers);
-      setOcrKeywords(keywords);
-      setOcrProgress(100);
-      setOcrStatus(
-        numbers.length > 0
-          ? `Found ${numbers.length} phone number${numbers.length > 1 ? 's' : ''} in screenshot!`
-          : 'OCR complete — no clear phone number detected. Try cropping closer to the number.'
-      );
-    } catch (err: any) {
-      setOcrStatus(`OCR failed: ${err?.message || 'Unknown error'}`);
-    } finally {
-      setIsOcrRunning(false);
-    }
-  }, []);
-
-  // Support Ctrl+V paste screenshot anywhere when on OCR tab
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      if (inputTab !== 'ocr') return;
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      for (const item of items) {
-        if (item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (file) {
-            e.preventDefault();
-            processScreenshotFile(file);
-            break;
-          }
-        }
-      }
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  }, [inputTab, processScreenshotFile]);
 
   const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -277,7 +231,6 @@ export default function ScamRadar() {
         category: reportVerdict === 'safe' ? 'Safe / Legitimate Business' : reportCategory,
         platform: reportPlatform,
         description: reportDesc.trim().slice(0, 600),
-        ocrSnippet: reportOcrEvidence.trim().slice(0, 350),
         upvotes: 1,
         createdAt: Date.now(),
       };
@@ -288,7 +241,6 @@ export default function ScamRadar() {
       setCommunityReports((prev) => [created, ...prev]);
       setRecentReports((prev) => [created, ...prev.slice(0, 5)]);
       setReportDesc('');
-      setReportOcrEvidence('');
       setShowReportForm(false);
       setResultTab('community');
       setReportFeedback('Report saved to ScamRadar community database.');
@@ -314,19 +266,8 @@ export default function ScamRadar() {
     }
   };
 
-  const risk = normalized ? calculateRiskScore(communityReports, liveHits, ocrKeywords) : null;
+  const risk = normalized ? calculateRiskScore(communityReports, liveHits, aiResult) : null;
   const searchMatrix = normalized ? buildPlatformSearchLinks(normalized) : null;
-
-  const openReportFromOcr = (num: string) => {
-    runLookup(num, countryCode, true);
-    setReportOcrEvidence(ocrText.replace(/\s+/g, ' ').trim().slice(0, 320));
-    setReportDesc(
-      ocrKeywords.length > 0
-        ? `Extracted from screenshot containing scam signals (${ocrKeywords.slice(0, 4).join(', ')}).`
-        : 'Extracted from uploaded screenshot.'
-    );
-    setShowReportForm(true);
-  };
 
   return (
     <div className="scamradar-page">
@@ -337,8 +278,8 @@ export default function ScamRadar() {
           <span>Back to Haz Projects</span>
         </Link>
         <div className="sr-badge-pill">
-          <Sparkles size={13} />
-          <span>OSINT + OCR Prototype</span>
+          <Radar size={13} />
+          <span>Internet-Wide Scam Detector</span>
         </div>
       </div>
 
@@ -349,217 +290,145 @@ export default function ScamRadar() {
         </div>
         <h1>ScamRadar</h1>
         <p className="sr-hero-sub">
-          Go beyond caller-ID reports. Search phone numbers across live public threads, community scam reports,
-          uploaded social media screenshots (OCR), and precision OSINT dorks for Facebook, Threads, X &amp; TikTok.
+          Enter any phone number to sweep Google Search, spam directories (Truecaller, WhoCallsMe, Tellows, Whoscall),
+          social media (Facebook, Threads, X, Reddit, TikTok), and community scam reports in one place.
         </p>
       </header>
 
-      {/* Main Input Card */}
+      {/* Main Search Card */}
       <section className="sr-glass-card sr-input-card">
-        <div className="sr-mode-tabs">
-          <button
-            type="button"
-            className={`sr-mode-tab ${inputTab === 'lookup' ? 'active' : ''}`}
-            onClick={() => setInputTab('lookup')}
-          >
-            <Phone size={16} />
-            <span>Phone Number Lookup</span>
-          </button>
-          <button
-            type="button"
-            className={`sr-mode-tab ${inputTab === 'ocr' ? 'active' : ''}`}
-            onClick={() => setInputTab('ocr')}
-          >
-            <ScanText size={16} />
-            <span>Scan Screenshot (OCR)</span>
-          </button>
-        </div>
+        <form className="sr-lookup-form" onSubmit={handleSearchSubmit}>
+          <div className="sr-input-row">
+            <select
+              className="sr-country-select"
+              value={countryCode}
+              onChange={(e) => setCountryCode(e.target.value)}
+              aria-label="Country code"
+            >
+              {COUNTRY_OPTIONS.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.flag} {c.code} ({c.name})
+                </option>
+              ))}
+            </select>
 
-        {inputTab === 'lookup' ? (
-          <form className="sr-lookup-form" onSubmit={handleSearchSubmit}>
-            <div className="sr-input-row">
-              <select
-                className="sr-country-select"
-                value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value)}
-                aria-label="Country code"
-              >
-                {COUNTRY_OPTIONS.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.flag} {c.code} ({c.name})
-                  </option>
-                ))}
-              </select>
+            <div className="sr-phone-input-wrap">
+              <Search size={18} className="sr-input-icon" />
+              <input
+                type="text"
+                className="sr-phone-input"
+                placeholder={`e.g. ${COUNTRY_OPTIONS.find((c) => c.code === countryCode)?.example || '012-345 6789'}`}
+                value={phoneInput}
+                onChange={(e) => setPhoneInput(e.target.value)}
+              />
+              {phoneInput && (
+                <button
+                  type="button"
+                  className="sr-clear-btn"
+                  onClick={() => setPhoneInput('')}
+                  aria-label="Clear number"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
 
-              <div className="sr-phone-input-wrap">
-                <Search size={18} className="sr-input-icon" />
+            <button
+              type="submit"
+              className="sr-primary-btn"
+              disabled={isScanning || phoneInput.replace(/\D/g, '').length < 7}
+            >
+              {isScanning ? (
+                <>
+                  <Loader2 size={17} className="sr-spin" />
+                  <span>Scanning...</span>
+                </>
+              ) : (
+                <>
+                  <Search size={17} />
+                  <span>Deep Scan</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Live Web AI Search Key Bar */}
+          <div className="sr-engine-bar">
+            <div className="sr-engine-status">
+              <Sparkles size={14} className={geminiKey ? 'sr-key-active' : 'sr-key-off'} />
+              {geminiKey ? (
+                <span>
+                  <strong>Live Google Search AI: Active</strong> — automatically checks Facebook, Threads, X, Reddit, Truecaller snippets, Tellows &amp; WhoCallsMe.
+                </span>
+              ) : (
+                <span>
+                  <strong>Live Google Search AI: Not connected.</strong> Add a free Gemini API key to auto-detect scam numbers from Google &amp; spam databases like Truecaller.
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              className="sr-key-toggle-btn"
+              onClick={() => {
+                setTempKey(geminiKey);
+                setShowKeyInput((v) => !v);
+              }}
+            >
+              <KeyRound size={13} />
+              <span>{geminiKey ? 'Change Key' : 'Connect Free Key'}</span>
+            </button>
+          </div>
+
+          {showKeyInput && (
+            <div className="sr-key-drawer">
+              <div className="sr-key-help">
+                Get a free API key from{' '}
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
+                  Google AI Studio
+                </a>
+                . Stored only in your browser&apos;s localStorage — never sent to our server.
+              </div>
+              <div className="sr-key-row">
                 <input
-                  type="text"
-                  className="sr-phone-input"
-                  placeholder={`e.g. ${COUNTRY_OPTIONS.find((c) => c.code === countryCode)?.example || '012-345 6789'}`}
-                  value={phoneInput}
-                  onChange={(e) => setPhoneInput(e.target.value)}
+                  type="password"
+                  className="sr-key-input"
+                  placeholder="Paste your Gemini API key (AIza...)"
+                  value={tempKey}
+                  onChange={(e) => setTempKey(e.target.value)}
                 />
-                {phoneInput && (
-                  <button
-                    type="button"
-                    className="sr-clear-btn"
-                    onClick={() => setPhoneInput('')}
-                    aria-label="Clear number"
-                  >
-                    <X size={15} />
+                <button type="button" className="sr-primary-btn small" onClick={saveGeminiKey}>
+                  Save Key
+                </button>
+                {geminiKey && (
+                  <button type="button" className="sr-secondary-btn" onClick={clearGeminiKey}>
+                    Remove
                   </button>
                 )}
               </div>
-
-              <button
-                type="submit"
-                className="sr-primary-btn"
-                disabled={isScanning || phoneInput.replace(/\D/g, '').length < 7}
-              >
-                {isScanning ? (
-                  <>
-                    <Loader2 size={17} className="sr-spin" />
-                    <span>Scanning...</span>
-                  </>
-                ) : (
-                  <>
-                    <Search size={17} />
-                    <span>Deep Scan</span>
-                  </>
-                )}
-              </button>
             </div>
+          )}
 
-            {isScanning && <div className="sr-scan-status">{scanStatus}</div>}
+          {isScanning && <div className="sr-scan-status">{scanStatus}</div>}
 
-            {recentReports.length > 0 && !normalized && (
-              <div className="sr-recent-strip">
-                <span className="sr-recent-label">Recently reported:</span>
-                <div className="sr-recent-chips">
-                  {recentReports.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      className={`sr-recent-chip verdict-${r.verdict}`}
-                      onClick={() => runLookup(r.displayPhone)}
-                    >
-                      <span>{r.displayPhone}</span>
-                      <span className="sr-chip-tag">{r.verdict.toUpperCase()}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </form>
-        ) : (
-          <div className="sr-ocr-panel">
-            <div
-              className="sr-dropzone"
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const file = e.dataTransfer.files?.[0];
-                if (file) processScreenshotFile(file);
-              }}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                style={{ display: 'none' }}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) processScreenshotFile(file);
-                }}
-              />
-              <Upload size={28} className="sr-drop-icon" />
-              <div className="sr-drop-title">
-                Drop a Facebook, WhatsApp, Threads or SMS screenshot here
-              </div>
-              <div className="sr-drop-sub">
-                Click to upload or press <kbd>Ctrl+V</kbd> to paste. Runs 100% locally in your browser — images are never uploaded to a server.
+          {recentReports.length > 0 && !normalized && (
+            <div className="sr-recent-strip">
+              <span className="sr-recent-label">Recently reported:</span>
+              <div className="sr-recent-chips">
+                {recentReports.map((r) => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    className={`sr-recent-chip verdict-${r.verdict}`}
+                    onClick={() => runLookup(r.displayPhone)}
+                  >
+                    <span>{r.displayPhone}</span>
+                    <span className="sr-chip-tag">{r.verdict.toUpperCase()}</span>
+                  </button>
+                ))}
               </div>
             </div>
-
-            {(ocrImageUrl || isOcrRunning) && (
-              <div className="sr-ocr-results">
-                {ocrImageUrl && (
-                  <div className="sr-ocr-preview">
-                    <img src={ocrImageUrl} alt="Uploaded screenshot preview" />
-                  </div>
-                )}
-
-                <div className="sr-ocr-details">
-                  <div className="sr-ocr-status-row">
-                    {isOcrRunning ? <Loader2 size={16} className="sr-spin" /> : <ImageIcon size={16} />}
-                    <span>{ocrStatus}</span>
-                  </div>
-
-                  {isOcrRunning && (
-                    <div className="sr-progress-track">
-                      <div className="sr-progress-fill" style={{ width: `${ocrProgress}%` }} />
-                    </div>
-                  )}
-
-                  {!isOcrRunning && ocrNumbers.length > 0 && (
-                    <div className="sr-ocr-numbers">
-                      <div className="sr-sub-label">Detected Phone Numbers</div>
-                      <div className="sr-ocr-number-list">
-                        {ocrNumbers.map((num) => (
-                          <div key={num} className="sr-ocr-number-item">
-                            <span className="sr-mono">{num}</span>
-                            <div className="sr-ocr-number-actions">
-                              <button
-                                type="button"
-                                className="sr-mini-btn primary"
-                                onClick={() => runLookup(num, countryCode, true)}
-                              >
-                                <Search size={13} /> Lookup
-                              </button>
-                              <button
-                                type="button"
-                                className="sr-mini-btn danger"
-                                onClick={() => openReportFromOcr(num)}
-                              >
-                                <PlusCircle size={13} /> Report
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {!isOcrRunning && ocrKeywords.length > 0 && (
-                    <div className="sr-ocr-keywords">
-                      <div className="sr-sub-label">Scam Keywords Spotted in Screenshot</div>
-                      <div className="sr-keyword-chips">
-                        {ocrKeywords.map((kw) => (
-                          <span key={kw} className="sr-kw-chip">{kw}</span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {!isOcrRunning && ocrText && (
-                    <div className="sr-raw-ocr-wrap">
-                      <button
-                        type="button"
-                        className="sr-text-toggle"
-                        onClick={() => setShowRawOcr((v) => !v)}
-                      >
-                        {showRawOcr ? 'Hide extracted OCR text' : 'View raw extracted OCR text'}
-                      </button>
-                      {showRawOcr && <pre className="sr-raw-ocr">{ocrText}</pre>}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </form>
       </section>
 
       {/* Results Area */}
@@ -603,6 +472,12 @@ export default function ScamRadar() {
                     <span>{normalized.carrier}</span>
                     <span>•</span>
                     <span>{normalized.lineType}</span>
+                    {aiResult && aiResult.callerIdentity !== 'Unknown' && (
+                      <>
+                        <span>•</span>
+                        <span className="sr-caller-tag">Caller: {aiResult.callerIdentity}</span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -694,22 +569,15 @@ export default function ScamRadar() {
                 </div>
 
                 <label className="sr-field">
-                  <span>What happened? (Do not include your own private IC/bank password)</span>
+                  <span>What happened?</span>
                   <textarea
                     rows={3}
                     required
-                    placeholder="e.g. Posted in Facebook Marketplace group pretending to sell PS5, asked for deposit via DuitNow then blocked me..."
+                    placeholder="e.g. Pretended to be from bank/LHDN/courier, or saw people warning about this number on Facebook..."
                     value={reportDesc}
                     onChange={(e) => setReportDesc(e.target.value)}
                   />
                 </label>
-
-                {reportOcrEvidence && (
-                  <div className="sr-ocr-attached">
-                    <span>Attached OCR Screenshot Text Evidence:</span>
-                    <p>{reportOcrEvidence}</p>
-                  </div>
-                )}
 
                 <div className="sr-form-footer">
                   <button type="button" className="sr-secondary-btn" onClick={() => setShowReportForm(false)}>
@@ -729,6 +597,15 @@ export default function ScamRadar() {
           <div className="sr-result-tabs">
             <button
               type="button"
+              className={`sr-result-tab ${resultTab === 'ai' ? 'active' : ''}`}
+              onClick={() => setResultTab('ai')}
+            >
+              <Sparkles size={15} />
+              <span>Live Google AI Report</span>
+              {aiResult && <span className="sr-count-pill">{aiResult.sources.length}</span>}
+            </button>
+            <button
+              type="button"
               className={`sr-result-tab ${resultTab === 'social' ? 'active' : ''}`}
               onClick={() => setResultTab('social')}
             >
@@ -742,7 +619,7 @@ export default function ScamRadar() {
               onClick={() => setResultTab('osint')}
             >
               <Search size={15} />
-              <span>Live Public Hits</span>
+              <span>Reddit Live Hits</span>
               <span className="sr-count-pill">{liveHits.length}</span>
             </button>
             <button
@@ -756,15 +633,103 @@ export default function ScamRadar() {
             </button>
           </div>
 
-          {/* TAB 1: Social Media & Web Deep Search Matrix */}
+          {/* TAB 1: Live Google AI Investigation */}
+          {resultTab === 'ai' && (
+            <section className="sr-glass-card sr-tab-panel">
+              {aiError && (
+                <div className="sr-info-banner">
+                  <AlertTriangle size={15} />
+                  <div>Live Google AI Search error: {aiError}</div>
+                </div>
+              )}
+
+              {!geminiKey ? (
+                <div className="sr-empty-state">
+                  <p>
+                    Connect a free <strong>Gemini API key</strong> (with Google Search grounding) so ScamRadar can
+                    automatically search Google across Facebook, Threads, X, Reddit, Truecaller snippets, Tellows &amp; WhoCallsMe for you.
+                  </p>
+                  <button
+                    type="button"
+                    className="sr-primary-btn small"
+                    onClick={() => {
+                      setTempKey('');
+                      setShowKeyInput(true);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  >
+                    <KeyRound size={15} />
+                    <span>Connect Free Gemini API Key</span>
+                  </button>
+                </div>
+              ) : aiResult ? (
+                <div className="sr-ai-report">
+                  <div className="sr-ai-meta-grid">
+                    <div className="sr-ai-stat">
+                      <span className="sr-ai-stat-label">Web Verdict</span>
+                      <span className={`sr-ai-stat-val verdict-${aiResult.verdict.toLowerCase()}`}>
+                        {aiResult.verdict}
+                      </span>
+                    </div>
+                    <div className="sr-ai-stat">
+                      <span className="sr-ai-stat-label">Detected Caller / Entity</span>
+                      <span className="sr-ai-stat-val">{aiResult.callerIdentity}</span>
+                    </div>
+                    <div className="sr-ai-stat">
+                      <span className="sr-ai-stat-label">Category / Type</span>
+                      <span className="sr-ai-stat-val">{aiResult.scamType}</span>
+                    </div>
+                  </div>
+
+                  <p className="sr-ai-summary">{aiResult.summary}</p>
+
+                  {aiResult.findings.length > 0 && (
+                    <div className="sr-ai-block">
+                      <h4 className="sr-group-heading">Key Findings Across the Web</h4>
+                      <ul className="sr-ai-findings">
+                        {aiResult.findings.map((f, idx) => (
+                          <li key={idx}>{f}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {aiResult.sources.length > 0 && (
+                    <div className="sr-ai-block">
+                      <h4 className="sr-group-heading">Verified Web Sources ({aiResult.sources.length})</h4>
+                      <div className="sr-sources-list">
+                        {aiResult.sources.map((src, idx) => (
+                          <a
+                            key={idx}
+                            href={src.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="sr-source-chip"
+                          >
+                            <span>{src.title}</span>
+                            <ExternalLink size={12} />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="sr-empty-state">
+                  <p>No live AI report returned for this lookup. Try clicking Deep Scan again or check the Social &amp; Web Matrix.</p>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* TAB 2: Social Media & Web Deep Search Matrix */}
           {resultTab === 'social' && (
             <section className="sr-glass-card sr-tab-panel">
               <div className="sr-panel-header">
                 <div>
                   <h3>Cross-Platform Social &amp; Web OSINT Launchpad</h3>
                   <p>
-                    Platforms like Facebook, Threads, X, and TikTok block automated scraping behind login walls.
-                    Use these auto-crafted multi-format queries to sweep each platform in one click.
+                    One-click multi-format searches for platforms behind login walls (Facebook private groups, Threads, X, TikTok) and official scam databases.
                   </p>
                 </div>
                 <button
@@ -813,13 +778,13 @@ export default function ScamRadar() {
             </section>
           )}
 
-          {/* TAB 2: Live Public Hits (Reddit + HN) */}
+          {/* TAB 3: Live Reddit Hits */}
           {resultTab === 'osint' && (
             <section className="sr-glass-card sr-tab-panel">
               <div className="sr-panel-header">
                 <div>
-                  <h3>Live Public Mentions (Reddit &amp; Hacker News)</h3>
-                  <p>Real-time search results fetched directly from open public APIs across all generated number formats.</p>
+                  <h3>Live Reddit Mentions</h3>
+                  <p>Direct public Reddit search across all generated phone number formats.</p>
                 </div>
               </div>
 
@@ -836,13 +801,13 @@ export default function ScamRadar() {
 
               {liveHits.length === 0 ? (
                 <div className="sr-empty-state">
-                  <p>No direct live hits returned from Reddit or Hacker News for this number.</p>
+                  <p>No direct Reddit threads found for this number.</p>
                   <button
                     type="button"
                     className="sr-secondary-btn"
                     onClick={() => setResultTab('social')}
                   >
-                    Open Social &amp; Web Matrix instead
+                    Open Social &amp; Web Matrix
                   </button>
                 </div>
               ) : (
@@ -880,13 +845,13 @@ export default function ScamRadar() {
             </section>
           )}
 
-          {/* TAB 3: Community Reports (Firestore) */}
+          {/* TAB 4: Community Reports (Firestore) */}
           {resultTab === 'community' && (
             <section className="sr-glass-card sr-tab-panel">
               <div className="sr-panel-header">
                 <div>
                   <h3>ScamRadar Community Reports</h3>
-                  <p>Crowdsourced reports &amp; OCR-extracted screenshot evidence stored in Firebase.</p>
+                  <p>Crowdsourced reports saved in Firebase.</p>
                 </div>
                 <button
                   type="button"
@@ -900,7 +865,7 @@ export default function ScamRadar() {
 
               {communityReports.length === 0 ? (
                 <div className="sr-empty-state">
-                  <p>No community reports for <strong>{normalized.e164}</strong> yet. Got scammed by this number or saw a Facebook post about it?</p>
+                  <p>No community reports for <strong>{normalized.e164}</strong> yet.</p>
                   <button
                     type="button"
                     className="sr-primary-btn small"
@@ -926,11 +891,6 @@ export default function ScamRadar() {
                         </span>
                       </div>
                       <p className="sr-report-desc">{rep.description}</p>
-                      {rep.ocrSnippet && (
-                        <div className="sr-report-ocr">
-                          <span>OCR Evidence:</span> “{rep.ocrSnippet}”
-                        </div>
-                      )}
                       <div className="sr-report-actions">
                         <button
                           type="button"
@@ -954,8 +914,8 @@ export default function ScamRadar() {
       {/* Disclaimer Footer */}
       <footer className="sr-footer">
         <p>
-          ScamRadar aggregates public web links, open API mentions, and community reports for informational awareness.
-          Always verify with official authorities (e.g., PDRM CCID / Semak Mule) before taking action, as phone numbers can be spoofed or recycled.
+          ScamRadar searches live Google web/spam directory results, open Reddit threads, and community reports.
+          Always double-check with official authorities (e.g., PDRM CCID / Semak Mule) as phone numbers can be spoofed or recycled.
         </p>
       </footer>
     </div>

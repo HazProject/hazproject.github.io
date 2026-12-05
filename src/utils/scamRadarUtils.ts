@@ -1,5 +1,5 @@
 // ==========================================
-// SCAMRADAR — OSINT Phone & Screenshot Engine
+// SCAMRADAR — OSINT & Live Web Search Engine
 // ==========================================
 
 export interface CountryOption {
@@ -25,29 +25,40 @@ export const COUNTRY_OPTIONS: CountryOption[] = [
 ];
 
 export interface NormalizedPhone {
-  canonicalKey: string;     // Digits only with country code, e.g. "60123456789"
-  e164: string;             // "+60123456789"
-  localCompact: string;     // "0123456789"
-  localDashed: string;      // "012-3456789" or "012-345 6789"
+  canonicalKey: string;
+  e164: string;
+  localCompact: string;
+  localDashed: string;
   country: CountryOption;
   carrier: string;
   lineType: string;
-  variants: string[];       // Deduplicated list of common string formats
+  variants: string[];
   isValidLength: boolean;
 }
 
 export interface LiveOsintHit {
   id: string;
-  platform: 'Reddit' | 'Hacker News';
+  platform: 'Reddit' | 'Google Web' | 'Social / Scam DB';
   title: string;
   snippet: string;
   url: string;
-  author: string;
+  author?: string;
   community?: string;
-  score: number;
-  createdAt: string;
+  score?: number;
+  createdAt?: string;
   matchedKeywords: string[];
   isScamSignal: boolean;
+}
+
+export interface AiWebInvestigation {
+  verdict: 'SCAM' | 'SPAM' | 'SUSPICIOUS' | 'SAFE' | 'UNKNOWN';
+  riskScore: number; // 0-100
+  callerIdentity: string;
+  scamType: string;
+  summary: string;
+  findings: string[];
+  sources: { title: string; url: string }[];
+  searchQueriesUsed: string[];
 }
 
 export interface CommunityReport {
@@ -58,7 +69,6 @@ export interface CommunityReport {
   category: string;
   platform: string;
   description: string;
-  ocrSnippet?: string;
   upvotes: number;
   createdAt: number;
 }
@@ -81,7 +91,7 @@ export const SCAM_CATEGORIES = [
   'Impersonation (Police / LHDN / Gov)',
   'Marketplace / Online Shopping Scam',
   'Romance / Pig Butchering',
-  'Spam / Telemarketer / Robocall',
+  'Debt Collector / Telemarketer / Spam',
   'Safe / Legitimate Business',
 ];
 
@@ -95,21 +105,20 @@ export const REPORT_PLATFORMS = [
   'Instagram',
   'Telegram',
   'SMS / Phone Call',
-  'Other',
+  'Truecaller / Other',
 ];
 
-// English + Bahasa Melayu scam signal keywords
 export const SCAM_KEYWORDS = [
   'scam', 'scammer', 'scammers', 'scamming', 'scammed',
   'fraud', 'fraudster', 'phishing', 'phish', 'conman', 'cheater',
-  'penipu', 'tipu', 'ditipu', 'menipu', 'scammy',
+  'penipu', 'tipu', 'ditipu', 'menipu',
   'macau', 'lhdn', 'pdrm', 'polis', 'mahkamah', 'kastam', 'bank negara',
   'poslaju', 'parcel', 'courier', 'customs', 'seized',
-  'otp', 'tac', 'pin code', 'verify account', 'account suspended', 'blocked',
-  'investment', 'pelaburan', 'crypto', 'usdt', 'forex', 'profit', 'guaranteed return',
-  'job scam', 'task scam', 'part time', 'commission',
-  'mule', 'keldai akaun', 'blacklist', 'jangan angkat', 'hati-hati',
-  'beware', 'warning', 'alert', 'fake', 'impersonat', 'spam', 'robocall', 'harass',
+  'otp', 'tac', 'verify account', 'account suspended', 'blocked',
+  'investment', 'pelaburan', 'crypto', 'usdt', 'forex',
+  'job scam', 'task scam', 'mule', 'keldai akaun', 'blacklist',
+  'jangan angkat', 'hati-hati', 'beware', 'warning', 'fake',
+  'spam', 'robocall', 'telemarketer', 'debt collector', 'harass',
 ];
 
 export function detectScamKeywords(text: string): string[] {
@@ -117,9 +126,7 @@ export function detectScamKeywords(text: string): string[] {
   const lower = text.toLowerCase();
   const found = new Set<string>();
   for (const kw of SCAM_KEYWORDS) {
-    if (lower.includes(kw)) {
-      found.add(kw);
-    }
+    if (lower.includes(kw)) found.add(kw);
   }
   return Array.from(found);
 }
@@ -143,12 +150,10 @@ export function normalizePhoneNumber(rawInput: string, selectedCountryCode = '+6
   const digitsOnly = cleaned.replace(/\D/g, '');
   if (digitsOnly.length < 7) return null;
 
-  // Detect if user explicitly typed a country code
   let country = COUNTRY_OPTIONS.find((c) => c.code === selectedCountryCode) || COUNTRY_OPTIONS[0];
   let nationalDigits = digitsOnly;
 
   if (cleaned.startsWith('+')) {
-    // Match longest dial code first
     const sorted = [...COUNTRY_OPTIONS].sort((a, b) => b.dialDigits.length - a.dialDigits.length);
     const matched = sorted.find((c) => digitsOnly.startsWith(c.dialDigits));
     if (matched) {
@@ -161,7 +166,6 @@ export function normalizePhoneNumber(rawInput: string, selectedCountryCode = '+6
     nationalDigits = digitsOnly.slice(country.localPrefix.length);
   }
 
-  // Strip accidental leading zero after country code (e.g. +60012...)
   if (country.localPrefix && nationalDigits.startsWith(country.localPrefix)) {
     nationalDigits = nationalDigits.slice(country.localPrefix.length);
   }
@@ -170,7 +174,6 @@ export function normalizePhoneNumber(rawInput: string, selectedCountryCode = '+6
   const e164 = `+${canonicalKey}`;
   const localCompact = `${country.localPrefix}${nationalDigits}`;
 
-  // Format local dashed / spaced variants
   let localDashed = localCompact;
   let localSpaced = localCompact;
   let e164Spaced = e164;
@@ -183,6 +186,12 @@ export function normalizePhoneNumber(rawInput: string, selectedCountryCode = '+6
       ? `${p1}-${rest.slice(0, 3)} ${rest.slice(3)}`
       : `${p1}-${rest.slice(0, 4)} ${rest.slice(4)}`;
     e164Spaced = `+60 ${nationalDigits.slice(0, 2)}-${nationalDigits.slice(2)}`;
+  } else if (country.code === '+60' && /^0[3-9]/.test(localCompact)) {
+    const area = localCompact.slice(0, 2);
+    const rest = localCompact.slice(2);
+    localDashed = `${area}-${rest}`;
+    localSpaced = `${area}-${rest.slice(0, 4)} ${rest.slice(4)}`;
+    e164Spaced = `+60 ${nationalDigits.slice(0, 1)}-${nationalDigits.slice(1)}`;
   } else if (country.code === '+1' && nationalDigits.length === 10) {
     localDashed = `${nationalDigits.slice(0, 3)}-${nationalDigits.slice(3, 6)}-${nationalDigits.slice(6)}`;
     localSpaced = `(${nationalDigits.slice(0, 3)}) ${nationalDigits.slice(3, 6)}-${nationalDigits.slice(6)}`;
@@ -224,34 +233,146 @@ export function normalizePhoneNumber(rawInput: string, selectedCountryCode = '+6
   };
 }
 
-// Extract phone numbers from OCR text (screenshots of Facebook/WhatsApp/SMS)
-export function extractPhoneNumbersFromText(text: string): string[] {
-  if (!text) return [];
-  // Matches international (+60 12-345 6789) and local (012-345 6789, 011 1234 5678, (555) 123-4567)
-  const regex = /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?)\d{3,4}[\s.-]?\d{3,4}(?:[\s.-]?\d{1,4})?/g;
-  const matches = text.match(regex) || [];
+// ==========================================
+// LIVE INTERNET AI SEARCH (Gemini + Google Search Grounding)
+// Searches Google across Facebook, Threads, X, Reddit, TikTok,
+// Truecaller web snippets, Tellows, WhoCallsMe, forums & scam DBs
+// ==========================================
+export async function searchInternetWithGemini(
+  phone: NormalizedPhone,
+  apiKey: string
+): Promise<{ result: AiWebInvestigation | null; error?: string }> {
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) return { result: null };
 
-  const seenDigits = new Set<string>();
-  const results: string[] = [];
+  const variantsText = phone.variants.join(' | ');
+  const prompt = `You are a phone-number scam & OSINT investigator.
+Search Google thoroughly for this phone number from ${phone.country.name} in ALL of these formats:
+${variantsText}
 
-  for (const raw of matches) {
-    const trimmed = raw.trim().replace(/^[-.\s]+|[-.\s]+$/g, '');
-    const digits = trimmed.replace(/\D/g, '');
-    // Filter out years, timestamps, bank account numbers (>14 digits), or too-short numbers (<8 digits)
-    if (digits.length < 8 || digits.length > 14) continue;
-    // Skip likely dates like 2026-12-05 or 05/12/2026
-    if (/^(19|20)\d{2}[-.\s]\d{2}[-.\s]\d{2}$/.test(trimmed)) continue;
-    if (seenDigits.has(digits)) continue;
-    seenDigits.add(digits);
-    results.push(trimmed);
+Check for any reports, warnings, or listings across:
+- Caller ID & spam directories (Truecaller, WhoCallsMe, Tellows, ShouldIAnswer, Sync.me, Whoscall, JunkCall, PhoneNumberList, etc.)
+- Social media posts & scam groups (Facebook, Threads, X/Twitter, Reddit, TikTok, Instagram, Lowyat Forum, Cari, Telegram)
+- Official business or bank/government hotlines (to verify if it is actually a legitimate company or spoofed)
+
+After searching, respond ONLY with a valid JSON object (no markdown fences) in this exact format:
+{
+  "verdict": "SCAM" | "SPAM" | "SUSPICIOUS" | "SAFE" | "UNKNOWN",
+  "riskScore": <integer 0 to 100>,
+  "callerIdentity": "<detected caller name, company, or 'Unknown'>",
+  "scamType": "<e.g. 'Bank / Macau Scam', 'Debt Collector / Telemarketer', 'Legitimate Business', or 'None detected'>",
+  "summary": "<2-3 sentence plain-English summary of what was found across the internet and spam databases>",
+  "findings": ["<bullet 1 with platform/source context>", "<bullet 2>", "<bullet 3>"]
+}
+
+Rules:
+- If spam/scam databases (like WhoCallsMe, Tellows, Truecaller, Whoscall, JunkCall, Facebook, Reddit, Lowyat) report this number as scam, fraud, telemarketer, or spam, set verdict to "SCAM" (score 75-98) or "SPAM" (score 45-70) accordingly.
+- If it belongs to a verified legitimate company/bank/hospital with no scam reports, set verdict to "SAFE" (score 0-15).
+- If genuinely nothing relevant is found on Google, set verdict to "UNKNOWN" and riskScore to 0. Never invent fake reports.`;
+
+  const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  let lastError = 'Gemini Search request failed';
+
+  for (const model of modelsToTry) {
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: {
+            temperature: 0.1,
+          },
+        }),
+      });
+
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        lastError = errBody?.error?.message || `HTTP ${res.status} from ${model}`;
+        // If invalid API key, stop retrying
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          return { result: null, error: lastError };
+        }
+        continue;
+      }
+
+      const data = await res.json();
+      const candidate = data?.candidates?.[0];
+      const rawText: string =
+        candidate?.content?.parts?.map((p: any) => p.text || '').join('\n') || '';
+
+      // Extract real Google Search grounding sources
+      const groundingMeta = candidate?.groundingMetadata;
+      const chunks = groundingMeta?.groundingChunks || [];
+      const seenUrls = new Set<string>();
+      const sources: { title: string; url: string }[] = [];
+      for (const ch of chunks) {
+        const uri = ch?.web?.uri;
+        const title = ch?.web?.title || uri;
+        if (uri && !seenUrls.has(uri)) {
+          seenUrls.add(uri);
+          sources.push({ title, url: uri });
+        }
+      }
+      const searchQueriesUsed: string[] = groundingMeta?.webSearchQueries || [];
+
+      // Parse JSON block from model output
+      let parsed: any = null;
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        try {
+          parsed = JSON.parse(jsonMatch[0]);
+        } catch {
+          parsed = null;
+        }
+      }
+
+      if (parsed) {
+        const validVerdicts = ['SCAM', 'SPAM', 'SUSPICIOUS', 'SAFE', 'UNKNOWN'];
+        const verdict = validVerdicts.includes(String(parsed.verdict).toUpperCase())
+          ? (String(parsed.verdict).toUpperCase() as AiWebInvestigation['verdict'])
+          : 'UNKNOWN';
+
+        return {
+          result: {
+            verdict,
+            riskScore: Math.max(0, Math.min(100, Number(parsed.riskScore) || 0)),
+            callerIdentity: parsed.callerIdentity || 'Unknown',
+            scamType: parsed.scamType || 'None detected',
+            summary: parsed.summary || rawText.slice(0, 350),
+            findings: Array.isArray(parsed.findings) ? parsed.findings.slice(0, 6) : [],
+            sources,
+            searchQueriesUsed,
+          },
+        };
+      }
+
+      // Fallback if model returned plain text
+      const kws = detectScamKeywords(rawText);
+      return {
+        result: {
+          verdict: kws.length >= 2 ? 'SUSPICIOUS' : 'UNKNOWN',
+          riskScore: kws.length >= 2 ? 55 : 10,
+          callerIdentity: 'Unknown',
+          scamType: kws.length > 0 ? kws.slice(0, 3).join(', ') : 'None detected',
+          summary: rawText.slice(0, 400) || 'Search completed.',
+          findings: [],
+          sources,
+          searchQueriesUsed,
+        },
+      };
+    } catch (err: any) {
+      lastError = err?.message || 'Network error calling Gemini Search';
+    }
   }
 
-  return results;
+  return { result: null, error: lastError };
 }
 
 // Live Browser OSINT: Reddit Public Search API
 export async function searchRedditForNumber(phone: NormalizedPhone): Promise<{ hits: LiveOsintHit[]; error?: string }> {
-  // Pick top 3 distinct variants to keep query crisp
   const topVariants = phone.variants.slice(0, 3);
   const query = topVariants.map((v) => `"${v}"`).join(' OR ');
 
@@ -288,43 +409,7 @@ export async function searchRedditForNumber(phone: NormalizedPhone): Promise<{ h
 
     return { hits };
   } catch (err: any) {
-    return { hits: [], error: err?.message || 'Reddit search blocked or unavailable' };
-  }
-}
-
-// Live Browser OSINT: Hacker News Algolia API (CORS-friendly)
-export async function searchHackerNewsForNumber(phone: NormalizedPhone): Promise<{ hits: LiveOsintHit[]; error?: string }> {
-  try {
-    const url = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(`"${phone.localCompact}"`)}&hitsPerPage=6`;
-    const res = await fetch(url);
-    if (!res.ok) return { hits: [], error: `HN returned HTTP ${res.status}` };
-    const data = await res.json();
-    const rawHits = data?.hits || [];
-
-    const hits: LiveOsintHit[] = rawHits
-      .filter((h: any) => h.title || h.story_title || h.comment_text)
-      .map((h: any) => {
-        const title = h.title || h.story_title || 'Hacker News Discussion';
-        const snippet = (h.comment_text || h.story_text || '').replace(/<[^>]+>/g, ' ').slice(0, 220);
-        const matchedKeywords = detectScamKeywords(`${title} ${snippet}`);
-        return {
-          id: `hn-${h.objectID}`,
-          platform: 'Hacker News',
-          title,
-          snippet: snippet || 'Public mention on Hacker News.',
-          url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`,
-          author: h.author || 'hn user',
-          community: 'Hacker News',
-          score: h.points ?? 0,
-          createdAt: h.created_at ? new Date(h.created_at).toLocaleDateString() : '',
-          matchedKeywords,
-          isScamSignal: matchedKeywords.length > 0,
-        };
-      });
-
-    return { hits };
-  } catch (err: any) {
-    return { hits: [], error: err?.message || 'HN search failed' };
+    return { hits: [], error: err?.message || 'Reddit live search unavailable in browser' };
   }
 }
 
@@ -333,10 +418,9 @@ export function buildPlatformSearchLinks(phone: NormalizedPhone): {
   booleanQuery: string;
   links: PlatformSearchLink[];
 } {
-  // Top 3 variants for compact Google Dork queries
   const coreVariants = Array.from(new Set([phone.localCompact, phone.localDashed, phone.e164])).slice(0, 3);
   const orBlock = `(${coreVariants.map((v) => `"${v}"`).join(' OR ')})`;
-  const scamTerms = `(scam OR scammer OR penipu OR tipu OR fraud OR fake)`;
+  const scamTerms = `(scam OR scammer OR penipu OR tipu OR fraud OR spam)`;
   const booleanQuery = `${orBlock} ${scamTerms}`;
 
   const googleUrl = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
@@ -384,7 +468,7 @@ export function buildPlatformSearchLinks(phone: NormalizedPhone): {
       name: 'Reddit (Google Index)',
       category: 'social',
       badge: 'Reddit',
-      description: 'Deep search Reddit comments & threads including older posts',
+      description: 'Deep search Reddit comments & threads including r/malaysia & r/Scams',
       url: googleUrl(`site:reddit.com ${orBlock}`),
       queryPreview: `site:reddit.com ${orBlock}`,
     },
@@ -426,7 +510,7 @@ export function buildPlatformSearchLinks(phone: NormalizedPhone): {
     },
     {
       id: 'google-images',
-      name: 'Screenshot Image Search',
+      name: 'Indexed Screenshots Search',
       category: 'search',
       badge: 'Images',
       description: 'Search indexed screenshots & social image posts on Google Images',
@@ -453,12 +537,12 @@ export function buildPlatformSearchLinks(phone: NormalizedPhone): {
     },
     {
       id: 'whocallsme',
-      name: 'WhoCallsMe / Tellows',
+      name: 'WhoCallsMe / Tellows / Whoscall',
       category: 'database',
       badge: 'Spam DB',
       description: 'Check global reverse phone scam directories',
-      url: googleUrl(`(site:tellows.com OR site:whocallsme.com OR site:shouldianswer.com OR site:sync.me) ${orBlock}`),
-      queryPreview: `tellows / whocallsme / sync.me`,
+      url: googleUrl(`(site:tellows.com OR site:whocallsme.com OR site:shouldianswer.com OR site:sync.me OR site:junkcall.org) ${orBlock}`),
+      queryPreview: `tellows / whocallsme / junkcall / sync.me`,
     },
   ];
 
@@ -466,7 +550,7 @@ export function buildPlatformSearchLinks(phone: NormalizedPhone): {
 }
 
 export interface RiskAssessment {
-  score: number; // 0-100
+  score: number;
   level: 'CRITICAL' | 'HIGH' | 'CAUTION' | 'LOW' | 'UNVERIFIED';
   label: string;
   reasons: string[];
@@ -475,7 +559,7 @@ export interface RiskAssessment {
 export function calculateRiskScore(
   communityReports: CommunityReport[],
   liveHits: LiveOsintHit[],
-  ocrKeywords: string[]
+  aiResult: AiWebInvestigation | null
 ): RiskAssessment {
   const scamReports = communityReports.filter((r) => r.verdict === 'scam');
   const spamReports = communityReports.filter((r) => r.verdict === 'spam');
@@ -485,31 +569,33 @@ export function calculateRiskScore(
   const reasons: string[] = [];
   let score = 0;
 
+  if (aiResult) {
+    if (aiResult.verdict === 'SCAM' || aiResult.verdict === 'SPAM' || aiResult.verdict === 'SUSPICIOUS') {
+      score = Math.max(score, aiResult.riskScore);
+      reasons.push(
+        `Live Google Web AI (${aiResult.verdict}): ${aiResult.scamType !== 'None detected' ? aiResult.scamType : aiResult.callerIdentity}`
+      );
+    } else if (aiResult.verdict === 'SAFE') {
+      reasons.push(`Live Google Web AI: Identified as ${aiResult.callerIdentity} (Safe)`);
+    }
+  }
+
   if (scamReports.length > 0) {
-    const pts = Math.min(65, scamReports.length * 28);
-    score += pts;
+    score = Math.max(score, Math.min(95, score + scamReports.length * 30));
     reasons.push(`${scamReports.length} community scam report${scamReports.length > 1 ? 's' : ''} in ScamRadar DB`);
   }
 
   if (spamReports.length > 0) {
-    const pts = Math.min(25, spamReports.length * 12);
-    score += pts;
+    score = Math.max(score, Math.min(70, score + spamReports.length * 15));
     reasons.push(`${spamReports.length} spam / telemarketer report${spamReports.length > 1 ? 's' : ''}`);
   }
 
   if (scamHits.length > 0) {
-    const pts = Math.min(45, scamHits.length * 22);
-    score += pts;
-    reasons.push(`${scamHits.length} public Reddit/web post${scamHits.length > 1 ? 's' : ''} flagged with scam keywords`);
+    score = Math.max(score, Math.min(90, score + scamHits.length * 25));
+    reasons.push(`${scamHits.length} public Reddit post${scamHits.length > 1 ? 's' : ''} flagged with scam keywords`);
   } else if (liveHits.length > 0) {
-    score += 8;
-    reasons.push(`${liveHits.length} public web mention${liveHits.length > 1 ? 's' : ''} found (no direct scam keywords)`);
-  }
-
-  if (ocrKeywords.length > 0) {
-    const pts = Math.min(30, ocrKeywords.length * 10);
-    score += pts;
-    reasons.push(`Uploaded screenshot contains scam signals: ${ocrKeywords.slice(0, 4).join(', ')}`);
+    score = Math.max(score, 10);
+    reasons.push(`${liveHits.length} public Reddit mention${liveHits.length > 1 ? 's' : ''} found`);
   }
 
   if (safeReports.length > 0) {
@@ -519,20 +605,30 @@ export function calculateRiskScore(
 
   score = Math.max(0, Math.min(100, score));
 
-  if (communityReports.length === 0 && liveHits.length === 0 && ocrKeywords.length === 0) {
+  const hasAnyEvidence =
+    communityReports.length > 0 ||
+    liveHits.length > 0 ||
+    (aiResult !== null && aiResult.verdict !== 'UNKNOWN');
+
+  if (!hasAnyEvidence) {
     return {
       score: 0,
       level: 'UNVERIFIED',
-      label: 'No Public Hits Yet',
-      reasons: [
-        'No community reports or public Reddit/HN mentions found yet.',
-        'Use the Social Media OSINT Launchpad below to check Facebook, Threads, X, TikTok & PDRM Semak Mule.',
-      ],
+      label: aiResult ? 'No Scam Reports Found on Web' : 'Enable Live Web AI or Check Social Matrix',
+      reasons: aiResult
+        ? [
+            'Live Google Search did not find scam reports for this number.',
+            'Private Facebook groups & WhatsApp chats are not indexed by Google — check Facebook Direct Search below.',
+          ]
+        : [
+            'No community reports or Reddit hits found yet.',
+            'Connect a free Gemini API key above to enable live Google Search across spam DBs (WhoCallsMe, Tellows, Truecaller web, Facebook, Threads, X) automatically.',
+          ],
     };
   }
 
   if (score >= 70) return { score, level: 'CRITICAL', label: 'Likely Scam — Do Not Trust', reasons };
-  if (score >= 40) return { score, level: 'HIGH', label: 'High Scam Risk', reasons };
+  if (score >= 40) return { score, level: 'HIGH', label: 'High Scam / Spam Risk', reasons };
   if (score >= 15) return { score, level: 'CAUTION', label: 'Suspicious / Mixed Signals', reasons };
   return { score, level: 'LOW', label: 'Low Risk / Likely Safe', reasons };
 }
