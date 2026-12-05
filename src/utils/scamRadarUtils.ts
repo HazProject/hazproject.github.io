@@ -271,6 +271,46 @@ function classifyUrlPlatform(url: string): LiveOsintHit['platform'] {
   return 'Web';
 }
 
+function isGarbageResult(title: string, snippet: string, url: string): boolean {
+  const t = (title || '').trim().toLowerCase();
+  const s = (snippet || '').trim().toLowerCase();
+  const u = (url || '').trim().toLowerCase();
+  if (
+    t === 'facebook' ||
+    t.startsWith('facebook - log in') ||
+    t.startsWith('log into facebook') ||
+    t.startsWith('log in or sign up') ||
+    t.includes('threads, say more') ||
+    u === 'https://www.facebook.com/' ||
+    u === 'https://m.facebook.com/'
+  ) {
+    return true;
+  }
+  if (
+    s.startsWith('create an account or log into facebook') ||
+    s.startsWith('facebook is a platform to connect') ||
+    s.startsWith('connect with friends and the world around you on facebook')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+// Verify the search result actually mentions this phone number (stripped of formatting)
+function resultMentionsPhone(
+  title: string,
+  snippet: string,
+  url: string,
+  phone: NormalizedPhone
+): boolean {
+  const combinedDigits = `${title} ${snippet} ${url}`.replace(/\D/g, '');
+  const localDigits = phone.localCompact.replace(/\D/g, '');
+  const nationalDigits = phone.canonicalKey.slice(phone.country.dialDigits.length);
+  if (localDigits.length >= 7 && combinedDigits.includes(localDigits)) return true;
+  if (nationalDigits.length >= 7 && combinedDigits.includes(nationalDigits)) return true;
+  return false;
+}
+
 // ==========================================
 // LIVE AUTO-SEARCH ENGINE (Cloudflare Worker OR Direct Serper.dev)
 // Pulls actual titles & snippets from Facebook, Threads, X,
@@ -281,7 +321,11 @@ export async function searchWebAutoFetch(
   phone: NormalizedPhone,
   options: { workerUrl?: string; serperKey?: string }
 ): Promise<{ hits: LiveOsintHit[]; error?: string }> {
-  const coreVariants = Array.from(new Set([phone.localCompact, phone.localDashed, phone.e164])).slice(0, 3);
+  const coreVariants = Array.from(
+    new Set([phone.localCompact, phone.localDashed, phone.e164, phone.variants[2]])
+  )
+    .filter(Boolean)
+    .slice(0, 4);
   const gl = COUNTRY_TO_GL[phone.country.code] || 'my';
 
   // 1. Prefer Cloudflare Worker backend if configured
@@ -299,7 +343,13 @@ export async function searchWebAutoFetch(
         return { hits: [], error: errData.error || `Worker returned HTTP ${res.status}` };
       }
       const data = await res.json();
-      return { hits: Array.isArray(data.results) ? data.results : [] };
+      const raw: LiveOsintHit[] = Array.isArray(data.results) ? data.results : [];
+      const filtered = raw.filter(
+        (h) =>
+          !isGarbageResult(h.title, h.snippet, h.url) &&
+          resultMentionsPhone(h.title, h.snippet, h.url, phone)
+      );
+      return { hits: filtered };
     } catch (err: any) {
       return { hits: [], error: `Worker unreachable: ${err?.message || 'Network error'}` };
     }
@@ -312,6 +362,7 @@ export async function searchWebAutoFetch(
   const orBlock = `(${coreVariants.map((v) => `"${v}"`).join(' OR ')})`;
   const queries = [
     orBlock,
+    `${orBlock} (scam OR scammer OR penipu OR tipu OR fraud OR spam)`,
     `(site:facebook.com OR site:threads.net OR site:threads.com OR site:x.com OR site:reddit.com OR site:tiktok.com OR site:instagram.com OR site:t.me) ${orBlock}`,
     `(site:truecaller.com OR site:whocallsme.com OR site:tellows.com OR site:shouldianswer.com OR site:junkcall.org OR site:sync.me OR site:whoscall.com) ${orBlock}`,
   ];
@@ -347,6 +398,10 @@ export async function searchWebAutoFetch(
       }
       for (const r of item.value) {
         if (!r.link || seenUrls.has(r.link)) continue;
+        // Strictly drop generic login pages & unrelated results that don't mention the number
+        if (isGarbageResult(r.title || '', r.snippet || '', r.link)) continue;
+        if (!resultMentionsPhone(r.title || '', r.snippet || '', r.link, phone)) continue;
+
         seenUrls.add(r.link);
         const platform = classifyUrlPlatform(r.link);
         const matchedKeywords = detectScamKeywords(`${r.title || ''} ${r.snippet || ''}`);
@@ -875,8 +930,20 @@ export function calculateRiskScore(
     };
   }
 
+  const hasSafeEvidence =
+    safeReports.length > 0 || (aiResult !== null && aiResult.verdict === 'SAFE');
+
   if (score >= 70) return { score, level: 'CRITICAL', label: 'Likely Scam — Do Not Trust', reasons };
   if (score >= 40) return { score, level: 'HIGH', label: 'High Scam / Spam Risk', reasons };
   if (score >= 15) return { score, level: 'CAUTION', label: 'Suspicious / Mixed Signals', reasons };
-  return { score, level: 'LOW', label: 'Low Risk / Likely Safe', reasons };
+  if (hasSafeEvidence) return { score, level: 'LOW', label: 'Low Risk / Likely Safe', reasons };
+  return {
+    score,
+    level: 'UNVERIFIED',
+    label: 'Unverified — No Scam Proof on Public Web',
+    reasons: [
+      ...reasons,
+      'This does NOT guarantee the number is safe — it may still be flagged inside private apps like Truecaller or private Facebook/WhatsApp groups.',
+    ],
+  };
 }

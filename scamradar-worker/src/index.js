@@ -56,6 +56,40 @@ function classifyPlatform(url) {
   return 'Web';
 }
 
+function isGarbageResult(title, snippet, url) {
+  const t = (title || '').trim().toLowerCase();
+  const s = (snippet || '').trim().toLowerCase();
+  const u = (url || '').trim().toLowerCase();
+  if (
+    t === 'facebook' ||
+    t.startsWith('facebook - log in') ||
+    t.startsWith('log into facebook') ||
+    t.startsWith('log in or sign up') ||
+    t.includes('threads, say more') ||
+    u === 'https://www.facebook.com/' ||
+    u === 'https://m.facebook.com/'
+  ) {
+    return true;
+  }
+  if (
+    s.startsWith('create an account or log into facebook') ||
+    s.startsWith('facebook is a platform to connect') ||
+    s.startsWith('connect with friends and the world around you on facebook')
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function resultMentionsAnyVariant(title, snippet, url, variants) {
+  const combinedDigits = `${title || ''} ${snippet || ''} ${url || ''}`.replace(/\D/g, '');
+  for (const v of variants) {
+    const digits = String(v || '').replace(/\D/g, '');
+    if (digits.length >= 7 && combinedDigits.includes(digits)) return true;
+  }
+  return false;
+}
+
 function detectKeywords(text) {
   const lower = (text || '').toLowerCase();
   return SCAM_KEYWORDS.filter((kw) => lower.includes(kw));
@@ -148,6 +182,8 @@ export default {
         }
         for (const r of item.value) {
           if (!r.link || seenUrls.has(r.link)) continue;
+          if (isGarbageResult(r.title, r.snippet, r.link)) continue;
+          if (!resultMentionsAnyVariant(r.title, r.snippet, r.link, variants)) continue;
           seenUrls.add(r.link);
           const platform = classifyPlatform(r.link);
           const text = `${r.title || ''} ${r.snippet || ''}`;
