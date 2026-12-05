@@ -1,0 +1,538 @@
+// ==========================================
+// SCAMRADAR — OSINT Phone & Screenshot Engine
+// ==========================================
+
+export interface CountryOption {
+  code: string;
+  dialDigits: string;
+  name: string;
+  flag: string;
+  localPrefix: string; // e.g. '0' for Malaysia, '' for US/SG
+  example: string;
+}
+
+export const COUNTRY_OPTIONS: CountryOption[] = [
+  { code: '+60', dialDigits: '60', name: 'Malaysia', flag: '🇲🇾', localPrefix: '0', example: '012-345 6789' },
+  { code: '+65', dialDigits: '65', name: 'Singapore', flag: '🇸🇬', localPrefix: '', example: '8123 4567' },
+  { code: '+62', dialDigits: '62', name: 'Indonesia', flag: '🇮🇩', localPrefix: '0', example: '0812-3456-7890' },
+  { code: '+1', dialDigits: '1', name: 'US / Canada', flag: '🇺🇸', localPrefix: '', example: '(555) 123-4567' },
+  { code: '+44', dialDigits: '44', name: 'United Kingdom', flag: '🇬🇧', localPrefix: '0', example: '07700 900123' },
+  { code: '+61', dialDigits: '61', name: 'Australia', flag: '🇦🇺', localPrefix: '0', example: '0412 345 678' },
+  { code: '+91', dialDigits: '91', name: 'India', flag: '🇮🇳', localPrefix: '0', example: '98765 43210' },
+  { code: '+63', dialDigits: '63', name: 'Philippines', flag: '🇵🇭', localPrefix: '0', example: '0917 123 4567' },
+  { code: '+66', dialDigits: '66', name: 'Thailand', flag: '🇹🇭', localPrefix: '0', example: '081 234 5678' },
+  { code: '+81', dialDigits: '81', name: 'Japan', flag: '🇯🇵', localPrefix: '0', example: '090-1234-5678' },
+];
+
+export interface NormalizedPhone {
+  canonicalKey: string;     // Digits only with country code, e.g. "60123456789"
+  e164: string;             // "+60123456789"
+  localCompact: string;     // "0123456789"
+  localDashed: string;      // "012-3456789" or "012-345 6789"
+  country: CountryOption;
+  carrier: string;
+  lineType: string;
+  variants: string[];       // Deduplicated list of common string formats
+  isValidLength: boolean;
+}
+
+export interface LiveOsintHit {
+  id: string;
+  platform: 'Reddit' | 'Hacker News';
+  title: string;
+  snippet: string;
+  url: string;
+  author: string;
+  community?: string;
+  score: number;
+  createdAt: string;
+  matchedKeywords: string[];
+  isScamSignal: boolean;
+}
+
+export interface CommunityReport {
+  id: string;
+  phoneKey: string;
+  displayPhone: string;
+  verdict: 'scam' | 'spam' | 'safe';
+  category: string;
+  platform: string;
+  description: string;
+  ocrSnippet?: string;
+  upvotes: number;
+  createdAt: number;
+}
+
+export interface PlatformSearchLink {
+  id: string;
+  name: string;
+  category: 'social' | 'search' | 'database';
+  badge: string;
+  description: string;
+  url: string;
+  queryPreview: string;
+}
+
+export const SCAM_CATEGORIES = [
+  'Bank / Macau Scam',
+  'Parcel / Courier Scam',
+  'Job / Task Scam',
+  'Investment / Crypto Scam',
+  'Impersonation (Police / LHDN / Gov)',
+  'Marketplace / Online Shopping Scam',
+  'Romance / Pig Butchering',
+  'Spam / Telemarketer / Robocall',
+  'Safe / Legitimate Business',
+];
+
+export const REPORT_PLATFORMS = [
+  'Facebook',
+  'WhatsApp',
+  'Threads',
+  'X (Twitter)',
+  'Reddit',
+  'TikTok',
+  'Instagram',
+  'Telegram',
+  'SMS / Phone Call',
+  'Other',
+];
+
+// English + Bahasa Melayu scam signal keywords
+export const SCAM_KEYWORDS = [
+  'scam', 'scammer', 'scammers', 'scamming', 'scammed',
+  'fraud', 'fraudster', 'phishing', 'phish', 'conman', 'cheater',
+  'penipu', 'tipu', 'ditipu', 'menipu', 'scammy',
+  'macau', 'lhdn', 'pdrm', 'polis', 'mahkamah', 'kastam', 'bank negara',
+  'poslaju', 'parcel', 'courier', 'customs', 'seized',
+  'otp', 'tac', 'pin code', 'verify account', 'account suspended', 'blocked',
+  'investment', 'pelaburan', 'crypto', 'usdt', 'forex', 'profit', 'guaranteed return',
+  'job scam', 'task scam', 'part time', 'commission',
+  'mule', 'keldai akaun', 'blacklist', 'jangan angkat', 'hati-hati',
+  'beware', 'warning', 'alert', 'fake', 'impersonat', 'spam', 'robocall', 'harass',
+];
+
+export function detectScamKeywords(text: string): string[] {
+  if (!text) return [];
+  const lower = text.toLowerCase();
+  const found = new Set<string>();
+  for (const kw of SCAM_KEYWORDS) {
+    if (lower.includes(kw)) {
+      found.add(kw);
+    }
+  }
+  return Array.from(found);
+}
+
+function detectMalaysiaCarrier(localCompact: string): { carrier: string; lineType: string } {
+  if (localCompact.startsWith('011')) return { carrier: 'Maxis / CelcomDigi / U Mobile / Yes (011)', lineType: 'Mobile (11-digit)' };
+  if (localCompact.startsWith('012') || localCompact.startsWith('017')) return { carrier: 'Maxis / Hotlink', lineType: 'Mobile' };
+  if (localCompact.startsWith('013') || localCompact.startsWith('019')) return { carrier: 'CelcomDigi (Celcom)', lineType: 'Mobile' };
+  if (localCompact.startsWith('014') || localCompact.startsWith('016')) return { carrier: 'CelcomDigi (Digi)', lineType: 'Mobile' };
+  if (localCompact.startsWith('018')) return { carrier: 'U Mobile', lineType: 'Mobile' };
+  if (localCompact.startsWith('010')) return { carrier: 'CelcomDigi / TuneTalk / XOX', lineType: 'Mobile' };
+  if (localCompact.startsWith('015')) return { carrier: 'VoIP / Virtual Mobile (015)', lineType: 'VoIP / Mobile' };
+  if (localCompact.startsWith('03')) return { carrier: 'KL / Selangor Fixed Line', lineType: 'Landline' };
+  if (/^0[4-9]/.test(localCompact)) return { carrier: 'Regional Fixed Line', lineType: 'Landline' };
+  if (localCompact.startsWith('1800') || localCompact.startsWith('1300')) return { carrier: 'Malaysia Toll-Free / Hotline', lineType: 'Hotline' };
+  return { carrier: 'Malaysia Telecom', lineType: 'Mobile / Unknown' };
+}
+
+export function normalizePhoneNumber(rawInput: string, selectedCountryCode = '+60'): NormalizedPhone | null {
+  const cleaned = rawInput.trim();
+  const digitsOnly = cleaned.replace(/\D/g, '');
+  if (digitsOnly.length < 7) return null;
+
+  // Detect if user explicitly typed a country code
+  let country = COUNTRY_OPTIONS.find((c) => c.code === selectedCountryCode) || COUNTRY_OPTIONS[0];
+  let nationalDigits = digitsOnly;
+
+  if (cleaned.startsWith('+')) {
+    // Match longest dial code first
+    const sorted = [...COUNTRY_OPTIONS].sort((a, b) => b.dialDigits.length - a.dialDigits.length);
+    const matched = sorted.find((c) => digitsOnly.startsWith(c.dialDigits));
+    if (matched) {
+      country = matched;
+      nationalDigits = digitsOnly.slice(matched.dialDigits.length);
+    }
+  } else if (digitsOnly.startsWith(country.dialDigits) && digitsOnly.length >= country.dialDigits.length + 8) {
+    nationalDigits = digitsOnly.slice(country.dialDigits.length);
+  } else if (country.localPrefix && digitsOnly.startsWith(country.localPrefix)) {
+    nationalDigits = digitsOnly.slice(country.localPrefix.length);
+  }
+
+  // Strip accidental leading zero after country code (e.g. +60012...)
+  if (country.localPrefix && nationalDigits.startsWith(country.localPrefix)) {
+    nationalDigits = nationalDigits.slice(country.localPrefix.length);
+  }
+
+  const canonicalKey = `${country.dialDigits}${nationalDigits}`;
+  const e164 = `+${canonicalKey}`;
+  const localCompact = `${country.localPrefix}${nationalDigits}`;
+
+  // Format local dashed / spaced variants
+  let localDashed = localCompact;
+  let localSpaced = localCompact;
+  let e164Spaced = e164;
+
+  if (country.code === '+60' && localCompact.startsWith('01')) {
+    const p1 = localCompact.slice(0, 3);
+    const rest = localCompact.slice(3);
+    localDashed = `${p1}-${rest}`;
+    localSpaced = rest.length === 7
+      ? `${p1}-${rest.slice(0, 3)} ${rest.slice(3)}`
+      : `${p1}-${rest.slice(0, 4)} ${rest.slice(4)}`;
+    e164Spaced = `+60 ${nationalDigits.slice(0, 2)}-${nationalDigits.slice(2)}`;
+  } else if (country.code === '+1' && nationalDigits.length === 10) {
+    localDashed = `${nationalDigits.slice(0, 3)}-${nationalDigits.slice(3, 6)}-${nationalDigits.slice(6)}`;
+    localSpaced = `(${nationalDigits.slice(0, 3)}) ${nationalDigits.slice(3, 6)}-${nationalDigits.slice(6)}`;
+    e164Spaced = `+1 ${localDashed}`;
+  } else if (localCompact.length >= 8) {
+    const split = Math.floor(localCompact.length / 2);
+    localDashed = `${localCompact.slice(0, split)}-${localCompact.slice(split)}`;
+    localSpaced = `${localCompact.slice(0, split)} ${localCompact.slice(split)}`;
+    e164Spaced = `+${country.dialDigits} ${nationalDigits}`;
+  }
+
+  const variantSet = new Set<string>([
+    localCompact,
+    localDashed,
+    localSpaced,
+    e164,
+    canonicalKey,
+    e164Spaced,
+  ].filter((v) => v && v.length >= 7));
+
+  let carrier = `${country.name} Carrier`;
+  let lineType = 'Mobile / Standard';
+  if (country.code === '+60') {
+    const myInfo = detectMalaysiaCarrier(localCompact);
+    carrier = myInfo.carrier;
+    lineType = myInfo.lineType;
+  }
+
+  return {
+    canonicalKey,
+    e164,
+    localCompact,
+    localDashed,
+    country,
+    carrier,
+    lineType,
+    variants: Array.from(variantSet),
+    isValidLength: nationalDigits.length >= 7 && nationalDigits.length <= 12,
+  };
+}
+
+// Extract phone numbers from OCR text (screenshots of Facebook/WhatsApp/SMS)
+export function extractPhoneNumbersFromText(text: string): string[] {
+  if (!text) return [];
+  // Matches international (+60 12-345 6789) and local (012-345 6789, 011 1234 5678, (555) 123-4567)
+  const regex = /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?)\d{3,4}[\s.-]?\d{3,4}(?:[\s.-]?\d{1,4})?/g;
+  const matches = text.match(regex) || [];
+
+  const seenDigits = new Set<string>();
+  const results: string[] = [];
+
+  for (const raw of matches) {
+    const trimmed = raw.trim().replace(/^[-.\s]+|[-.\s]+$/g, '');
+    const digits = trimmed.replace(/\D/g, '');
+    // Filter out years, timestamps, bank account numbers (>14 digits), or too-short numbers (<8 digits)
+    if (digits.length < 8 || digits.length > 14) continue;
+    // Skip likely dates like 2026-12-05 or 05/12/2026
+    if (/^(19|20)\d{2}[-.\s]\d{2}[-.\s]\d{2}$/.test(trimmed)) continue;
+    if (seenDigits.has(digits)) continue;
+    seenDigits.add(digits);
+    results.push(trimmed);
+  }
+
+  return results;
+}
+
+// Live Browser OSINT: Reddit Public Search API
+export async function searchRedditForNumber(phone: NormalizedPhone): Promise<{ hits: LiveOsintHit[]; error?: string }> {
+  // Pick top 3 distinct variants to keep query crisp
+  const topVariants = phone.variants.slice(0, 3);
+  const query = topVariants.map((v) => `"${v}"`).join(' OR ');
+
+  try {
+    const url = `https://www.reddit.com/search.json?q=${encodeURIComponent(query)}&sort=relevance&limit=15&raw_json=1`;
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      return { hits: [], error: `Reddit returned HTTP ${res.status}` };
+    }
+    const data = await res.json();
+    const children = data?.data?.children || [];
+
+    const hits: LiveOsintHit[] = children.map((item: any) => {
+      const d = item.data || {};
+      const fullText = `${d.title || ''} ${d.selftext || ''}`;
+      const matchedKeywords = detectScamKeywords(fullText);
+      const snippet = (d.selftext || '').trim().slice(0, 240) || 'Click to view full Reddit thread and comments.';
+      return {
+        id: `reddit-${d.id}`,
+        platform: 'Reddit',
+        title: d.title || 'Untitled Reddit Post',
+        snippet,
+        url: `https://www.reddit.com${d.permalink || ''}`,
+        author: d.author ? `u/${d.author}` : 'reddit user',
+        community: d.subreddit_name_prefixed || `r/${d.subreddit || 'unknown'}`,
+        score: d.score ?? 0,
+        createdAt: d.created_utc ? new Date(d.created_utc * 1000).toLocaleDateString() : '',
+        matchedKeywords,
+        isScamSignal: matchedKeywords.length > 0 || (d.subreddit || '').toLowerCase().includes('scam'),
+      };
+    });
+
+    return { hits };
+  } catch (err: any) {
+    return { hits: [], error: err?.message || 'Reddit search blocked or unavailable' };
+  }
+}
+
+// Live Browser OSINT: Hacker News Algolia API (CORS-friendly)
+export async function searchHackerNewsForNumber(phone: NormalizedPhone): Promise<{ hits: LiveOsintHit[]; error?: string }> {
+  try {
+    const url = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(`"${phone.localCompact}"`)}&hitsPerPage=6`;
+    const res = await fetch(url);
+    if (!res.ok) return { hits: [], error: `HN returned HTTP ${res.status}` };
+    const data = await res.json();
+    const rawHits = data?.hits || [];
+
+    const hits: LiveOsintHit[] = rawHits
+      .filter((h: any) => h.title || h.story_title || h.comment_text)
+      .map((h: any) => {
+        const title = h.title || h.story_title || 'Hacker News Discussion';
+        const snippet = (h.comment_text || h.story_text || '').replace(/<[^>]+>/g, ' ').slice(0, 220);
+        const matchedKeywords = detectScamKeywords(`${title} ${snippet}`);
+        return {
+          id: `hn-${h.objectID}`,
+          platform: 'Hacker News',
+          title,
+          snippet: snippet || 'Public mention on Hacker News.',
+          url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`,
+          author: h.author || 'hn user',
+          community: 'Hacker News',
+          score: h.points ?? 0,
+          createdAt: h.created_at ? new Date(h.created_at).toLocaleDateString() : '',
+          matchedKeywords,
+          isScamSignal: matchedKeywords.length > 0,
+        };
+      });
+
+    return { hits };
+  } catch (err: any) {
+    return { hits: [], error: err?.message || 'HN search failed' };
+  }
+}
+
+// Build precision OSINT Google Dorks & Direct Social Links
+export function buildPlatformSearchLinks(phone: NormalizedPhone): {
+  booleanQuery: string;
+  links: PlatformSearchLink[];
+} {
+  // Top 3 variants for compact Google Dork queries
+  const coreVariants = Array.from(new Set([phone.localCompact, phone.localDashed, phone.e164])).slice(0, 3);
+  const orBlock = `(${coreVariants.map((v) => `"${v}"`).join(' OR ')})`;
+  const scamTerms = `(scam OR scammer OR penipu OR tipu OR fraud OR fake)`;
+  const booleanQuery = `${orBlock} ${scamTerms}`;
+
+  const googleUrl = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+  const googleImagesUrl = (q: string) => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`;
+
+  const links: PlatformSearchLink[] = [
+    {
+      id: 'facebook-dork',
+      name: 'Facebook Posts & Groups',
+      category: 'social',
+      badge: 'FB',
+      description: 'Search indexed public Facebook posts, scam alert groups & comments',
+      url: googleUrl(`site:facebook.com ${orBlock}`),
+      queryPreview: `site:facebook.com ${orBlock}`,
+    },
+    {
+      id: 'facebook-direct',
+      name: 'Facebook Direct Search',
+      category: 'social',
+      badge: 'FB Live',
+      description: 'Open Facebook native search (sees posts inside groups you joined)',
+      url: `https://www.facebook.com/search/posts/?q=${encodeURIComponent(phone.localCompact)}`,
+      queryPreview: `facebook.com/search/posts/?q=${phone.localCompact}`,
+    },
+    {
+      id: 'threads-dork',
+      name: 'Threads',
+      category: 'social',
+      badge: 'Threads',
+      description: 'Find public Threads posts warning about this number',
+      url: googleUrl(`(site:threads.net OR site:threads.com) ${orBlock}`),
+      queryPreview: `(site:threads.net OR site:threads.com) ${orBlock}`,
+    },
+    {
+      id: 'x-direct',
+      name: 'X (Twitter) Live',
+      category: 'social',
+      badge: 'X',
+      description: 'Search live tweets & replies mentioning this number',
+      url: `https://x.com/search?q=${encodeURIComponent(`${phone.localCompact} OR ${phone.localDashed}`)}&f=live`,
+      queryPreview: `${phone.localCompact} OR ${phone.localDashed}`,
+    },
+    {
+      id: 'reddit-dork',
+      name: 'Reddit (Google Index)',
+      category: 'social',
+      badge: 'Reddit',
+      description: 'Deep search Reddit comments & threads including older posts',
+      url: googleUrl(`site:reddit.com ${orBlock}`),
+      queryPreview: `site:reddit.com ${orBlock}`,
+    },
+    {
+      id: 'tiktok-dork',
+      name: 'TikTok Captions',
+      category: 'social',
+      badge: 'TikTok',
+      description: 'Find TikTok scam warning videos mentioning the number',
+      url: googleUrl(`site:tiktok.com ${orBlock}`),
+      queryPreview: `site:tiktok.com ${orBlock}`,
+    },
+    {
+      id: 'instagram-dork',
+      name: 'Instagram',
+      category: 'social',
+      badge: 'IG',
+      description: 'Check Instagram scam expose pages & business profiles',
+      url: googleUrl(`site:instagram.com ${orBlock}`),
+      queryPreview: `site:instagram.com ${orBlock}`,
+    },
+    {
+      id: 'telegram-dork',
+      name: 'Telegram Public Channels',
+      category: 'social',
+      badge: 'TG',
+      description: 'Search public Telegram scam-alert channels (t.me)',
+      url: googleUrl(`site:t.me ${orBlock}`),
+      queryPreview: `site:t.me ${orBlock}`,
+    },
+    {
+      id: 'google-scam',
+      name: 'Google Scam Sweep',
+      category: 'search',
+      badge: 'Web',
+      description: 'Entire indexed web filtered with EN + BM scam keywords',
+      url: googleUrl(booleanQuery),
+      queryPreview: booleanQuery,
+    },
+    {
+      id: 'google-images',
+      name: 'Screenshot Image Search',
+      category: 'search',
+      badge: 'Images',
+      description: 'Search indexed screenshots & social image posts on Google Images',
+      url: googleImagesUrl(`${orBlock} (scam OR penipu OR whatsapp OR facebook)`),
+      queryPreview: `${orBlock} (scam OR penipu OR whatsapp)`,
+    },
+    {
+      id: 'semak-mule',
+      name: 'PDRM Semak Mule (MY)',
+      category: 'database',
+      badge: 'Official MY',
+      description: 'Official Royal Malaysia Police (CCID) mule & scammer checker',
+      url: 'https://semakmule.rmp.gov.my/',
+      queryPreview: 'semakmule.rmp.gov.my',
+    },
+    {
+      id: 'truecaller',
+      name: 'Truecaller Web Lookup',
+      category: 'database',
+      badge: 'Caller ID',
+      description: 'Check caller name & spam reports on Truecaller',
+      url: `https://www.truecaller.com/search/${phone.country.code === '+60' ? 'my' : 'us'}/${encodeURIComponent(phone.localCompact)}`,
+      queryPreview: `truecaller.com/search/${phone.localCompact}`,
+    },
+    {
+      id: 'whocallsme',
+      name: 'WhoCallsMe / Tellows',
+      category: 'database',
+      badge: 'Spam DB',
+      description: 'Check global reverse phone scam directories',
+      url: googleUrl(`(site:tellows.com OR site:whocallsme.com OR site:shouldianswer.com OR site:sync.me) ${orBlock}`),
+      queryPreview: `tellows / whocallsme / sync.me`,
+    },
+  ];
+
+  return { booleanQuery, links };
+}
+
+export interface RiskAssessment {
+  score: number; // 0-100
+  level: 'CRITICAL' | 'HIGH' | 'CAUTION' | 'LOW' | 'UNVERIFIED';
+  label: string;
+  reasons: string[];
+}
+
+export function calculateRiskScore(
+  communityReports: CommunityReport[],
+  liveHits: LiveOsintHit[],
+  ocrKeywords: string[]
+): RiskAssessment {
+  const scamReports = communityReports.filter((r) => r.verdict === 'scam');
+  const spamReports = communityReports.filter((r) => r.verdict === 'spam');
+  const safeReports = communityReports.filter((r) => r.verdict === 'safe');
+  const scamHits = liveHits.filter((h) => h.isScamSignal);
+
+  const reasons: string[] = [];
+  let score = 0;
+
+  if (scamReports.length > 0) {
+    const pts = Math.min(65, scamReports.length * 28);
+    score += pts;
+    reasons.push(`${scamReports.length} community scam report${scamReports.length > 1 ? 's' : ''} in ScamRadar DB`);
+  }
+
+  if (spamReports.length > 0) {
+    const pts = Math.min(25, spamReports.length * 12);
+    score += pts;
+    reasons.push(`${spamReports.length} spam / telemarketer report${spamReports.length > 1 ? 's' : ''}`);
+  }
+
+  if (scamHits.length > 0) {
+    const pts = Math.min(45, scamHits.length * 22);
+    score += pts;
+    reasons.push(`${scamHits.length} public Reddit/web post${scamHits.length > 1 ? 's' : ''} flagged with scam keywords`);
+  } else if (liveHits.length > 0) {
+    score += 8;
+    reasons.push(`${liveHits.length} public web mention${liveHits.length > 1 ? 's' : ''} found (no direct scam keywords)`);
+  }
+
+  if (ocrKeywords.length > 0) {
+    const pts = Math.min(30, ocrKeywords.length * 10);
+    score += pts;
+    reasons.push(`Uploaded screenshot contains scam signals: ${ocrKeywords.slice(0, 4).join(', ')}`);
+  }
+
+  if (safeReports.length > 0) {
+    score = Math.max(0, score - safeReports.length * 15);
+    reasons.push(`${safeReports.length} user${safeReports.length > 1 ? 's' : ''} marked this number as Safe / Legit`);
+  }
+
+  score = Math.max(0, Math.min(100, score));
+
+  if (communityReports.length === 0 && liveHits.length === 0 && ocrKeywords.length === 0) {
+    return {
+      score: 0,
+      level: 'UNVERIFIED',
+      label: 'No Public Hits Yet',
+      reasons: [
+        'No community reports or public Reddit/HN mentions found yet.',
+        'Use the Social Media OSINT Launchpad below to check Facebook, Threads, X, TikTok & PDRM Semak Mule.',
+      ],
+    };
+  }
+
+  if (score >= 70) return { score, level: 'CRITICAL', label: 'Likely Scam — Do Not Trust', reasons };
+  if (score >= 40) return { score, level: 'HIGH', label: 'High Scam Risk', reasons };
+  if (score >= 15) return { score, level: 'CAUTION', label: 'Suspicious / Mixed Signals', reasons };
+  return { score, level: 'LOW', label: 'Low Risk / Likely Safe', reasons };
+}

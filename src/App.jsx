@@ -5,6 +5,7 @@ import './index.css';
 import ProjectCard from './components/ProjectCard';
 import Consumptioness from './pages/Consumptioness';
 import MiRew from './pages/MiRew';
+import ScamRadar from './pages/ScamRadar';
 import { AdBanner } from './components/AdBanner';
 
 class ErrorBoundary extends React.Component {
@@ -95,6 +96,15 @@ const PROJECTS = [
     desc: 'Matte OLED rear-display companion for Xiaomi 17 Pro. Features 6 celestial & dot-matrix clocks with real lunar phase, 10 OLED ambient backgrounds, 8 smart charging animations, 5 music visualizers, AI Smart Replies, Brain Trick puzzles, and App Portal.',
     link: '/#/mirew',
     tech: ['Kotlin', 'Shizuku', 'AGSL Shaders', 'Gemini AI', 'Xiaomi 17 Pro'],
+  },
+  {
+    id: 'scamradar',
+    icon: '🛡️',
+    tag: 'OSINT',
+    title: 'ScamRadar',
+    desc: 'Cross-platform scam phone number lookup & screenshot OCR scanner. Searches live public threads, Firebase community reports, and crafts precision OSINT dorks for Facebook, Threads, X, TikTok & PDRM Semak Mule.',
+    link: '/#/scamradar',
+    tech: ['React', 'Firebase', 'Tesseract OCR', 'Reddit API', 'OSINT'],
   },
 ];
 
@@ -318,6 +328,7 @@ export default function App() {
 
         <Route path="/consumptioness" element={<Consumptioness />} />
         <Route path="/mirew" element={<MiRew />} />
+        <Route path="/scamradar" element={<ScamRadar />} />
       </Routes>
     </Router>
   );
