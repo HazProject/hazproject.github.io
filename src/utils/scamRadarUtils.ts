@@ -38,7 +38,7 @@ export interface NormalizedPhone {
 
 export interface LiveOsintHit {
   id: string;
-  platform: 'Reddit' | 'Google Web' | 'Social / Scam DB';
+  platform: 'Facebook' | 'Threads' | 'X' | 'Reddit' | 'TikTok' | 'Instagram' | 'Telegram' | 'Spam DB' | 'Web';
   title: string;
   snippet: string;
   url: string;
@@ -231,6 +231,148 @@ export function normalizePhoneNumber(rawInput: string, selectedCountryCode = '+6
     variants: Array.from(variantSet),
     isValidLength: nationalDigits.length >= 7 && nationalDigits.length <= 12,
   };
+}
+
+const COUNTRY_TO_GL: Record<string, string> = {
+  '+60': 'my',
+  '+65': 'sg',
+  '+62': 'id',
+  '+1': 'us',
+  '+44': 'gb',
+  '+61': 'au',
+  '+91': 'in',
+  '+63': 'ph',
+  '+66': 'th',
+  '+81': 'jp',
+};
+
+function classifyUrlPlatform(url: string): LiveOsintHit['platform'] {
+  const u = (url || '').toLowerCase();
+  if (u.includes('facebook.com') || u.includes('fb.com')) return 'Facebook';
+  if (u.includes('threads.net') || u.includes('threads.com')) return 'Threads';
+  if (u.includes('x.com') || u.includes('twitter.com')) return 'X';
+  if (u.includes('reddit.com')) return 'Reddit';
+  if (u.includes('tiktok.com')) return 'TikTok';
+  if (u.includes('instagram.com')) return 'Instagram';
+  if (u.includes('t.me') || u.includes('telegram.')) return 'Telegram';
+  if (
+    u.includes('truecaller.com') ||
+    u.includes('whocallsme.com') ||
+    u.includes('tellows.') ||
+    u.includes('shouldianswer.') ||
+    u.includes('junkcall.') ||
+    u.includes('sync.me') ||
+    u.includes('whoscall.') ||
+    u.includes('unknownphone.') ||
+    u.includes('spamcalls.')
+  ) {
+    return 'Spam DB';
+  }
+  return 'Web';
+}
+
+// ==========================================
+// LIVE AUTO-SEARCH ENGINE (Cloudflare Worker OR Direct Serper.dev)
+// Pulls actual titles & snippets from Facebook, Threads, X,
+// Reddit, TikTok, Instagram, Telegram, Spam DBs & Google Web
+// directly inside ScamRadar without opening external sites.
+// ==========================================
+export async function searchWebAutoFetch(
+  phone: NormalizedPhone,
+  options: { workerUrl?: string; serperKey?: string }
+): Promise<{ hits: LiveOsintHit[]; error?: string }> {
+  const coreVariants = Array.from(new Set([phone.localCompact, phone.localDashed, phone.e164])).slice(0, 3);
+  const gl = COUNTRY_TO_GL[phone.country.code] || 'my';
+
+  // 1. Prefer Cloudflare Worker backend if configured
+  const workerUrl = (options.workerUrl || '').trim().replace(/\/+$/, '');
+  if (workerUrl) {
+    try {
+      const endpoint = workerUrl.endsWith('/api/scan') ? workerUrl : `${workerUrl}/api/scan`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ variants: coreVariants, gl }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        return { hits: [], error: errData.error || `Worker returned HTTP ${res.status}` };
+      }
+      const data = await res.json();
+      return { hits: Array.isArray(data.results) ? data.results : [] };
+    } catch (err: any) {
+      return { hits: [], error: `Worker unreachable: ${err?.message || 'Network error'}` };
+    }
+  }
+
+  // 2. Otherwise call Serper.dev Google Search API directly from browser
+  const serperKey = (options.serperKey || '').trim();
+  if (!serperKey) return { hits: [] };
+
+  const orBlock = `(${coreVariants.map((v) => `"${v}"`).join(' OR ')})`;
+  const queries = [
+    orBlock,
+    `(site:facebook.com OR site:threads.net OR site:threads.com OR site:x.com OR site:reddit.com OR site:tiktok.com OR site:instagram.com OR site:t.me) ${orBlock}`,
+    `(site:truecaller.com OR site:whocallsme.com OR site:tellows.com OR site:shouldianswer.com OR site:junkcall.org OR site:sync.me OR site:whoscall.com) ${orBlock}`,
+  ];
+
+  try {
+    const settled = await Promise.allSettled(
+      queries.map(async (q) => {
+        const res = await fetch('https://google.serper.dev/search', {
+          method: 'POST',
+          headers: {
+            'X-API-KEY': serperKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ q, gl, num: 10 }),
+        });
+        if (!res.ok) {
+          const txt = await res.text().catch(() => '');
+          throw new Error(`Serper HTTP ${res.status}: ${txt.slice(0, 120)}`);
+        }
+        const data = await res.json();
+        return data.organic || [];
+      })
+    );
+
+    const seenUrls = new Set<string>();
+    const hits: LiveOsintHit[] = [];
+    let firstError: string | undefined;
+
+    for (const item of settled) {
+      if (item.status === 'rejected') {
+        if (!firstError) firstError = item.reason?.message || 'Serper search failed';
+        continue;
+      }
+      for (const r of item.value) {
+        if (!r.link || seenUrls.has(r.link)) continue;
+        seenUrls.add(r.link);
+        const platform = classifyUrlPlatform(r.link);
+        const matchedKeywords = detectScamKeywords(`${r.title || ''} ${r.snippet || ''}`);
+        const isScamSignal = matchedKeywords.length > 0 || platform === 'Spam DB';
+        hits.push({
+          id: `serper-${hits.length}`,
+          platform,
+          title: r.title || r.link,
+          snippet: r.snippet || '',
+          url: r.link,
+          createdAt: r.date || '',
+          matchedKeywords,
+          isScamSignal,
+        });
+      }
+    }
+
+    hits.sort((a, b) => {
+      if (a.isScamSignal !== b.isScamSignal) return a.isScamSignal ? -1 : 1;
+      return b.matchedKeywords.length - a.matchedKeywords.length;
+    });
+
+    return { hits, error: hits.length === 0 ? firstError : undefined };
+  } catch (err: any) {
+    return { hits: [], error: err?.message || 'Direct Serper search failed' };
+  }
 }
 
 // ==========================================
@@ -642,11 +784,18 @@ export function calculateRiskScore(
   }
 
   if (scamHits.length > 0) {
-    score = Math.max(score, Math.min(90, score + scamHits.length * 25));
-    reasons.push(`${scamHits.length} public Reddit post${scamHits.length > 1 ? 's' : ''} flagged with scam keywords`);
+    const spamDbCount = scamHits.filter((h) => h.platform === 'Spam DB').length;
+    const socialScamCount = scamHits.length - spamDbCount;
+    score = Math.max(score, Math.min(92, score + scamHits.length * 24));
+    if (spamDbCount > 0) {
+      reasons.push(`Listed on ${spamDbCount} phone spam/caller-ID director${spamDbCount > 1 ? 'ies' : 'y'} (Truecaller / Tellows / WhoCallsMe / Whoscall)`);
+    }
+    if (socialScamCount > 0) {
+      reasons.push(`${socialScamCount} public social/web post${socialScamCount > 1 ? 's' : ''} flagged with scam keywords`);
+    }
   } else if (liveHits.length > 0) {
     score = Math.max(score, 10);
-    reasons.push(`${liveHits.length} public Reddit mention${liveHits.length > 1 ? 's' : ''} found`);
+    reasons.push(`${liveHits.length} public web/social mention${liveHits.length > 1 ? 's' : ''} found (no direct scam keywords)`);
   }
 
   if (safeReports.length > 0) {

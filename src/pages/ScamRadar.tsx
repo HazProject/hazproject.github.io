@@ -16,7 +16,7 @@ import {
   ArrowLeft,
   Loader2,
   Sparkles,
-  KeyRound,
+  Settings2,
   X,
   Radar,
 } from 'lucide-react';
@@ -42,6 +42,7 @@ import {
   AiWebInvestigation,
   CommunityReport,
   normalizePhoneNumber,
+  searchWebAutoFetch,
   searchInternetWithGemini,
   searchRedditForNumber,
   buildPlatformSearchLinks,
@@ -49,18 +50,26 @@ import {
 } from '../utils/scamRadarUtils';
 import './scamRadar.css';
 
-type ResultTab = 'ai' | 'social' | 'osint' | 'community';
+type ResultTab = 'results' | 'ai' | 'community' | 'manual';
 
-const GEMINI_KEY_STORAGE = 'scamradar_gemini_api_key';
+const STORAGE_KEYS = {
+  serper: 'scamradar_serper_api_key',
+  worker: 'scamradar_worker_url',
+  gemini: 'scamradar_gemini_api_key',
+};
 
 export default function ScamRadar() {
   const [countryCode, setCountryCode] = useState('+60');
   const [phoneInput, setPhoneInput] = useState('');
 
-  // Gemini Live Google Search API Key (stored locally in user's browser)
-  const [geminiKey, setGeminiKey] = useState(() => localStorage.getItem(GEMINI_KEY_STORAGE) || '');
-  const [showKeyInput, setShowKeyInput] = useState(false);
-  const [tempKey, setTempKey] = useState('');
+  // Engine settings (stored locally in browser)
+  const [serperKey, setSerperKey] = useState(() => localStorage.getItem(STORAGE_KEYS.serper) || '');
+  const [workerUrl, setWorkerUrl] = useState(() => localStorage.getItem(STORAGE_KEYS.worker) || '');
+  const [geminiKey, setGeminiKey] = useState(() => localStorage.getItem(STORAGE_KEYS.gemini) || '');
+  const [showSettings, setShowSettings] = useState(false);
+  const [draftSerper, setDraftSerper] = useState('');
+  const [draftWorker, setDraftWorker] = useState('');
+  const [draftGemini, setDraftGemini] = useState('');
 
   // Active scan state
   const [isScanning, setIsScanning] = useState(false);
@@ -69,10 +78,11 @@ export default function ScamRadar() {
   const [aiResult, setAiResult] = useState<AiWebInvestigation | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [liveHits, setLiveHits] = useState<LiveOsintHit[]>([]);
+  const [platformFilter, setPlatformFilter] = useState<string>('All');
   const [osintNotes, setOsintNotes] = useState<string[]>([]);
   const [communityReports, setCommunityReports] = useState<CommunityReport[]>([]);
   const [recentReports, setRecentReports] = useState<CommunityReport[]>([]);
-  const [resultTab, setResultTab] = useState<ResultTab>('ai');
+  const [resultTab, setResultTab] = useState<ResultTab>('results');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   // Report form state
@@ -84,6 +94,9 @@ export default function ScamRadar() {
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [reportFeedback, setReportFeedback] = useState<string | null>(null);
   const [upvotedIds, setUpvotedIds] = useState<Record<string, boolean>>({});
+
+  const hasAutoWebEngine = Boolean(workerUrl.trim() || serperKey.trim());
+  const hasAnyLiveEngine = hasAutoWebEngine || Boolean(geminiKey.trim());
 
   useEffect(() => {
     trackPage('ScamRadar');
@@ -114,31 +127,37 @@ export default function ScamRadar() {
     setTimeout(() => setCopiedKey(null), 1800);
   };
 
-  const saveGeminiKey = (e: React.FormEvent) => {
+  const openSettings = () => {
+    setDraftSerper(serperKey);
+    setDraftWorker(workerUrl);
+    setDraftGemini(geminiKey);
+    setShowSettings((v) => !v);
+  };
+
+  const saveSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = tempKey.trim();
-    if (trimmed) {
-      localStorage.setItem(GEMINI_KEY_STORAGE, trimmed);
-      setGeminiKey(trimmed);
-    } else {
-      localStorage.removeItem(GEMINI_KEY_STORAGE);
-      setGeminiKey('');
-    }
-    setShowKeyInput(false);
+    const s = draftSerper.trim();
+    const w = draftWorker.trim();
+    const g = draftGemini.trim();
+
+    if (s) localStorage.setItem(STORAGE_KEYS.serper, s);
+    else localStorage.removeItem(STORAGE_KEYS.serper);
+
+    if (w) localStorage.setItem(STORAGE_KEYS.worker, w);
+    else localStorage.removeItem(STORAGE_KEYS.worker);
+
+    if (g) localStorage.setItem(STORAGE_KEYS.gemini, g);
+    else localStorage.removeItem(STORAGE_KEYS.gemini);
+
+    setSerperKey(s);
+    setWorkerUrl(w);
+    setGeminiKey(g);
+    setShowSettings(false);
   };
 
-  const clearGeminiKey = () => {
-    localStorage.removeItem(GEMINI_KEY_STORAGE);
-    setGeminiKey('');
-    setTempKey('');
-    setShowKeyInput(false);
-  };
-
-  const runLookup = useCallback(async (rawNumber: string, overrideCountry?: string, overrideKey?: string) => {
+  const runLookup = useCallback(async (rawNumber: string, overrideCountry?: string) => {
     const norm = normalizePhoneNumber(rawNumber, overrideCountry || countryCode);
     if (!norm) return;
-
-    const activeKey = overrideKey !== undefined ? overrideKey : geminiKey;
 
     setNormalized(norm);
     setPhoneInput(rawNumber);
@@ -146,14 +165,18 @@ export default function ScamRadar() {
     setAiResult(null);
     setAiError(null);
     setLiveHits([]);
+    setPlatformFilter('All');
     setOsintNotes([]);
     setCommunityReports([]);
     setShowReportForm(false);
     setReportFeedback(null);
 
+    const activeWebEngine = Boolean(workerUrl.trim() || serperKey.trim());
     setScanStatus(
-      activeKey
-        ? 'Searching Google (Facebook, Threads, X, Reddit, Truecaller, Tellows, WhoCallsMe) & Community DB...'
+      activeWebEngine
+        ? 'Auto-fetching live results from Facebook, Threads, X, Reddit, TikTok, Truecaller/Tellows/WhoCallsMe & Community DB...'
+        : geminiKey.trim()
+        ? 'Running Live Google AI Search, Reddit & Community DB...'
         : 'Searching Community DB & Reddit public threads...'
     );
 
@@ -172,44 +195,59 @@ export default function ScamRadar() {
       }
     })();
 
-    const aiPromise = activeKey
-      ? searchInternetWithGemini(norm, activeKey)
+    const webPromise = activeWebEngine
+      ? searchWebAutoFetch(norm, { workerUrl, serperKey })
+      : Promise.resolve({ hits: [] as LiveOsintHit[], error: undefined });
+
+    const aiPromise = geminiKey.trim()
+      ? searchInternetWithGemini(norm, geminiKey)
       : Promise.resolve({ result: null as AiWebInvestigation | null, error: undefined });
 
-    const [reports, redditRes, aiRes] = await Promise.all([
+    const [reports, webRes, redditRes, aiRes] = await Promise.all([
       dbPromise,
+      webPromise,
       searchRedditForNumber(norm),
       aiPromise,
     ]);
 
-    const sortedHits = [...redditRes.hits].sort((a, b) => {
+    // Merge & deduplicate auto-fetched web hits + Reddit hits
+    const seenUrls = new Set<string>();
+    const mergedHits: LiveOsintHit[] = [];
+    for (const hit of [...webRes.hits, ...redditRes.hits]) {
+      if (hit.url && seenUrls.has(hit.url)) continue;
+      if (hit.url) seenUrls.add(hit.url);
+      mergedHits.push(hit);
+    }
+
+    mergedHits.sort((a, b) => {
       if (a.isScamSignal !== b.isScamSignal) return a.isScamSignal ? -1 : 1;
-      return (b.score || 0) - (a.score || 0);
+      return b.matchedKeywords.length - a.matchedKeywords.length;
     });
 
     const notes: string[] = [];
-    if (redditRes.error) {
-      notes.push(`Reddit live API: ${redditRes.error} (use Reddit Google Index in the Social Matrix).`);
+    if (webRes.error) notes.push(`Auto-Search Engine: ${webRes.error}`);
+    if (redditRes.error && !activeWebEngine) {
+      notes.push(`Reddit direct API: ${redditRes.error}`);
     }
 
     setCommunityReports(reports);
-    setLiveHits(sortedHits);
+    setLiveHits(mergedHits);
     setOsintNotes(notes);
     setAiResult(aiRes.result);
     setAiError(aiRes.error || null);
     setIsScanning(false);
     setScanStatus('');
 
-    if (aiRes.result) {
+    if (mergedHits.length > 0) {
+      setResultTab('results');
+    } else if (aiRes.result) {
       setResultTab('ai');
     } else if (reports.length > 0) {
       setResultTab('community');
-    } else if (sortedHits.length > 0) {
-      setResultTab('osint');
     } else {
-      setResultTab('social');
+      setResultTab('results');
     }
-  }, [countryCode, geminiKey]);
+  }, [countryCode, workerUrl, serperKey, geminiKey]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -267,9 +305,20 @@ export default function ScamRadar() {
   };
 
   const risk = normalized
-    ? calculateRiskScore(communityReports, liveHits, aiResult, !!geminiKey, aiError)
+    ? calculateRiskScore(communityReports, liveHits, aiResult, hasAnyLiveEngine, aiError)
     : null;
   const searchMatrix = normalized ? buildPlatformSearchLinks(normalized) : null;
+
+  // Compute available platform filter pills from actual returned hits
+  const platformCounts = liveHits.reduce<Record<string, number>>((acc, h) => {
+    acc[h.platform] = (acc[h.platform] || 0) + 1;
+    return acc;
+  }, {});
+  const availablePlatforms = ['All', ...Object.keys(platformCounts)];
+  const filteredHits =
+    platformFilter === 'All'
+      ? liveHits
+      : liveHits.filter((h) => h.platform === platformFilter);
 
   return (
     <div className="scamradar-page">
@@ -281,7 +330,7 @@ export default function ScamRadar() {
         </Link>
         <div className="sr-badge-pill">
           <Radar size={13} />
-          <span>Internet-Wide Scam Detector</span>
+          <span>Auto-Fetch OSINT Detector</span>
         </div>
       </div>
 
@@ -292,8 +341,8 @@ export default function ScamRadar() {
         </div>
         <h1>ScamRadar</h1>
         <p className="sr-hero-sub">
-          Enter any phone number to sweep Google Search, spam directories (Truecaller, WhoCallsMe, Tellows, Whoscall),
-          social media (Facebook, Threads, X, Reddit, TikTok), and community scam reports in one place.
+          Enter a phone number to automatically pull live results from Facebook, Threads, X, Reddit, TikTok,
+          spam directories (Truecaller, Tellows, WhoCallsMe, Whoscall) &amp; community reports right here — no clicking out to other sites.
         </p>
       </header>
 
@@ -354,58 +403,98 @@ export default function ScamRadar() {
             </button>
           </div>
 
-          {/* Live Web AI Search Key Bar */}
+          {/* Search Engine Connection Bar */}
           <div className="sr-engine-bar">
             <div className="sr-engine-status">
-              <Sparkles size={14} className={geminiKey ? 'sr-key-active' : 'sr-key-off'} />
-              {geminiKey ? (
+              <Sparkles size={14} className={hasAutoWebEngine ? 'sr-key-active' : 'sr-key-off'} />
+              {hasAutoWebEngine ? (
                 <span>
-                  <strong>Live Google Search AI: Active</strong> — automatically checks Facebook, Threads, X, Reddit, Truecaller snippets, Tellows &amp; WhoCallsMe.
+                  <strong>Auto-Fetch Search: Active</strong> ({workerUrl ? 'Cloudflare Worker' : 'Serper Google API'}
+                  {geminiKey ? ' + Gemini AI' : ''}) — pulls Facebook, Threads, X, Reddit, TikTok &amp; Spam DB results directly into this page.
                 </span>
               ) : (
                 <span>
-                  <strong>Live Google Search AI: Not connected.</strong> Add a free Gemini API key to auto-detect scam numbers from Google &amp; spam databases like Truecaller.
+                  <strong>Auto-Fetch Search: Not connected.</strong> Add a free <strong>Serper.dev</strong> key (or Cloudflare Worker URL) to auto-display Facebook, Threads, X, Reddit &amp; Truecaller/Spam DB results inline.
                 </span>
               )}
             </div>
             <button
               type="button"
               className="sr-key-toggle-btn"
-              onClick={() => {
-                setTempKey(geminiKey);
-                setShowKeyInput((v) => !v);
-              }}
+              onClick={openSettings}
             >
-              <KeyRound size={13} />
-              <span>{geminiKey ? 'Change Key' : 'Connect Free Key'}</span>
+              <Settings2 size={13} />
+              <span>{hasAutoWebEngine ? 'Engine Settings' : 'Connect Search Engine'}</span>
             </button>
           </div>
 
-          {showKeyInput && (
+          {showSettings && (
             <div className="sr-key-drawer">
-              <div className="sr-key-help">
-                Get a free API key from{' '}
-                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
-                  Google AI Studio
-                </a>
-                . Stored only in your browser&apos;s localStorage — never sent to our server.
+              <div className="sr-settings-grid">
+                <div className="sr-setting-item">
+                  <label className="sr-setting-label">
+                    1. Serper.dev API Key <span>(Recommended — 2,500 free Google searches)</span>
+                  </label>
+                  <div className="sr-key-help">
+                    Get a free key at{' '}
+                    <a href="https://serper.dev" target="_blank" rel="noopener noreferrer">
+                      serper.dev
+                    </a>
+                    . Fetches live Facebook, Threads, X, Reddit, TikTok &amp; Spam DB snippets directly into ScamRadar.
+                  </div>
+                  <input
+                    type="password"
+                    className="sr-key-input"
+                    placeholder="Paste Serper API key..."
+                    value={draftSerper}
+                    onChange={(e) => setDraftSerper(e.target.value)}
+                  />
+                </div>
+
+                <div className="sr-setting-item">
+                  <label className="sr-setting-label">
+                    2. Cloudflare Worker URL <span>(Optional — keeps Serper key server-side)</span>
+                  </label>
+                  <div className="sr-key-help">
+                    Deploy <code>scamradar-worker/</code> on Cloudflare Workers and paste its URL here (overrides direct Serper key).
+                  </div>
+                  <input
+                    type="url"
+                    className="sr-key-input"
+                    placeholder="https://scamradar-api.your-name.workers.dev"
+                    value={draftWorker}
+                    onChange={(e) => setDraftWorker(e.target.value)}
+                  />
+                </div>
+
+                <div className="sr-setting-item">
+                  <label className="sr-setting-label">
+                    3. Gemini API Key <span>(Optional — adds AI summary &amp; caller verdict)</span>
+                  </label>
+                  <div className="sr-key-help">
+                    Free key from{' '}
+                    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
+                      Google AI Studio
+                    </a>
+                    .
+                  </div>
+                  <input
+                    type="password"
+                    className="sr-key-input"
+                    placeholder="Paste Gemini API key (AIza...)"
+                    value={draftGemini}
+                    onChange={(e) => setDraftGemini(e.target.value)}
+                  />
+                </div>
               </div>
-              <div className="sr-key-row">
-                <input
-                  type="password"
-                  className="sr-key-input"
-                  placeholder="Paste your Gemini API key (AIza...)"
-                  value={tempKey}
-                  onChange={(e) => setTempKey(e.target.value)}
-                />
-                <button type="button" className="sr-primary-btn small" onClick={saveGeminiKey}>
-                  Save Key
+
+              <div className="sr-form-footer" style={{ marginTop: '0.85rem' }}>
+                <button type="button" className="sr-secondary-btn" onClick={() => setShowSettings(false)}>
+                  Cancel
                 </button>
-                {geminiKey && (
-                  <button type="button" className="sr-secondary-btn" onClick={clearGeminiKey}>
-                    Remove
-                  </button>
-                )}
+                <button type="button" className="sr-primary-btn small" onClick={saveSettings}>
+                  Save Settings
+                </button>
               </div>
             </div>
           )}
@@ -503,7 +592,7 @@ export default function ScamRadar() {
             </ul>
 
             <div className="sr-variants-bar">
-              <span className="sr-variants-label">Search variants generated:</span>
+              <span className="sr-variants-label">Formats searched:</span>
               <div className="sr-variant-chips">
                 {normalized.variants.map((v) => (
                   <button
@@ -599,29 +688,11 @@ export default function ScamRadar() {
           <div className="sr-result-tabs">
             <button
               type="button"
-              className={`sr-result-tab ${resultTab === 'ai' ? 'active' : ''}`}
-              onClick={() => setResultTab('ai')}
-            >
-              <Sparkles size={15} />
-              <span>Live Google AI Report</span>
-              {aiResult && <span className="sr-count-pill">{aiResult.sources.length}</span>}
-            </button>
-            <button
-              type="button"
-              className={`sr-result-tab ${resultTab === 'social' ? 'active' : ''}`}
-              onClick={() => setResultTab('social')}
+              className={`sr-result-tab ${resultTab === 'results' ? 'active' : ''}`}
+              onClick={() => setResultTab('results')}
             >
               <Globe size={15} />
-              <span>Social &amp; Web Matrix</span>
-              <span className="sr-count-pill">{searchMatrix.links.length}</span>
-            </button>
-            <button
-              type="button"
-              className={`sr-result-tab ${resultTab === 'osint' ? 'active' : ''}`}
-              onClick={() => setResultTab('osint')}
-            >
-              <Search size={15} />
-              <span>Reddit Live Hits</span>
+              <span>Live Internet Results</span>
               <span className="sr-count-pill">{liveHits.length}</span>
             </button>
             <button
@@ -633,160 +704,35 @@ export default function ScamRadar() {
               <span>Community Reports</span>
               <span className="sr-count-pill">{communityReports.length}</span>
             </button>
+            {geminiKey && (
+              <button
+                type="button"
+                className={`sr-result-tab ${resultTab === 'ai' ? 'active' : ''}`}
+                onClick={() => setResultTab('ai')}
+              >
+                <Sparkles size={15} />
+                <span>AI Summary</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className={`sr-result-tab ${resultTab === 'manual' ? 'active' : ''}`}
+              onClick={() => setResultTab('manual')}
+            >
+              <ExternalLink size={15} />
+              <span>Manual Links</span>
+            </button>
           </div>
 
-          {/* TAB 1: Live Google AI Investigation */}
-          {resultTab === 'ai' && (
-            <section className="sr-glass-card sr-tab-panel">
-              {aiError && (
-                <div className="sr-info-banner">
-                  <AlertTriangle size={15} />
-                  <div>Live Google AI Search error: {aiError}</div>
-                </div>
-              )}
-
-              {!geminiKey ? (
-                <div className="sr-empty-state">
-                  <p>
-                    Connect a free <strong>Gemini API key</strong> (with Google Search grounding) so ScamRadar can
-                    automatically search Google across Facebook, Threads, X, Reddit, Truecaller snippets, Tellows &amp; WhoCallsMe for you.
-                  </p>
-                  <button
-                    type="button"
-                    className="sr-primary-btn small"
-                    onClick={() => {
-                      setTempKey('');
-                      setShowKeyInput(true);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                  >
-                    <KeyRound size={15} />
-                    <span>Connect Free Gemini API Key</span>
-                  </button>
-                </div>
-              ) : aiResult ? (
-                <div className="sr-ai-report">
-                  <div className="sr-ai-meta-grid">
-                    <div className="sr-ai-stat">
-                      <span className="sr-ai-stat-label">Web Verdict</span>
-                      <span className={`sr-ai-stat-val verdict-${aiResult.verdict.toLowerCase()}`}>
-                        {aiResult.verdict}
-                      </span>
-                    </div>
-                    <div className="sr-ai-stat">
-                      <span className="sr-ai-stat-label">Detected Caller / Entity</span>
-                      <span className="sr-ai-stat-val">{aiResult.callerIdentity}</span>
-                    </div>
-                    <div className="sr-ai-stat">
-                      <span className="sr-ai-stat-label">Category / Type</span>
-                      <span className="sr-ai-stat-val">{aiResult.scamType}</span>
-                    </div>
-                  </div>
-
-                  <p className="sr-ai-summary">{aiResult.summary}</p>
-
-                  {aiResult.findings.length > 0 && (
-                    <div className="sr-ai-block">
-                      <h4 className="sr-group-heading">Key Findings Across the Web</h4>
-                      <ul className="sr-ai-findings">
-                        {aiResult.findings.map((f, idx) => (
-                          <li key={idx}>{f}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {aiResult.sources.length > 0 && (
-                    <div className="sr-ai-block">
-                      <h4 className="sr-group-heading">Verified Web Sources ({aiResult.sources.length})</h4>
-                      <div className="sr-sources-list">
-                        {aiResult.sources.map((src, idx) => (
-                          <a
-                            key={idx}
-                            href={src.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="sr-source-chip"
-                          >
-                            <span>{src.title}</span>
-                            <ExternalLink size={12} />
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="sr-empty-state">
-                  <p>No live AI report returned for this lookup. Try clicking Deep Scan again or check the Social &amp; Web Matrix.</p>
-                </div>
-              )}
-            </section>
-          )}
-
-          {/* TAB 2: Social Media & Web Deep Search Matrix */}
-          {resultTab === 'social' && (
+          {/* TAB 1: AUTO-FETCHED LIVE INTERNET & SOCIAL RESULTS */}
+          {resultTab === 'results' && (
             <section className="sr-glass-card sr-tab-panel">
               <div className="sr-panel-header">
                 <div>
-                  <h3>Cross-Platform Social &amp; Web OSINT Launchpad</h3>
+                  <h3>Live Internet, Social Media &amp; Spam Directory Results</h3>
                   <p>
-                    One-click multi-format searches for platforms behind login walls (Facebook private groups, Threads, X, TikTok) and official scam databases.
+                    Actual mentions fetched automatically across Facebook, Threads, X, Reddit, TikTok, Instagram, Telegram, Truecaller/Tellows/WhoCallsMe &amp; Google Web.
                   </p>
-                </div>
-                <button
-                  type="button"
-                  className="sr-secondary-btn"
-                  onClick={() => copyText(searchMatrix.booleanQuery, 'boolean')}
-                >
-                  {copiedKey === 'boolean' ? <Check size={14} /> : <Copy size={14} />}
-                  <span>{copiedKey === 'boolean' ? 'Copied Query' : 'Copy Boolean Query'}</span>
-                </button>
-              </div>
-
-              {(['social', 'search', 'database'] as const).map((group) => {
-                const items = searchMatrix.links.filter((l) => l.category === group);
-                const groupLabel =
-                  group === 'social'
-                    ? 'Social Media Platforms'
-                    : group === 'search'
-                    ? 'Web & Indexed Screenshot Search'
-                    : 'Official & Caller ID Databases';
-                return (
-                  <div key={group} className="sr-link-group">
-                    <h4 className="sr-group-heading">{groupLabel}</h4>
-                    <div className="sr-link-grid">
-                      {items.map((item) => (
-                        <a
-                          key={item.id}
-                          href={item.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="sr-platform-card"
-                        >
-                          <div className="sr-platform-top">
-                            <span className="sr-platform-badge">{item.badge}</span>
-                            <ExternalLink size={14} className="sr-ext-icon" />
-                          </div>
-                          <div className="sr-platform-name">{item.name}</div>
-                          <div className="sr-platform-desc">{item.description}</div>
-                          <div className="sr-platform-query">{item.queryPreview}</div>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </section>
-          )}
-
-          {/* TAB 3: Live Reddit Hits */}
-          {resultTab === 'osint' && (
-            <section className="sr-glass-card sr-tab-panel">
-              <div className="sr-panel-header">
-                <div>
-                  <h3>Live Reddit Mentions</h3>
-                  <p>Direct public Reddit search across all generated phone number formats.</p>
                 </div>
               </div>
 
@@ -801,20 +747,53 @@ export default function ScamRadar() {
                 </div>
               )}
 
-              {liveHits.length === 0 ? (
+              {liveHits.length > 0 && (
+                <div className="sr-filter-pills">
+                  {availablePlatforms.map((plat) => (
+                    <button
+                      key={plat}
+                      type="button"
+                      className={`sr-filter-pill ${platformFilter === plat ? 'active' : ''}`}
+                      onClick={() => setPlatformFilter(plat)}
+                    >
+                      <span>{plat}</span>
+                      <span className="sr-filter-count">
+                        {plat === 'All' ? liveHits.length : platformCounts[plat]}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {filteredHits.length === 0 ? (
                 <div className="sr-empty-state">
-                  <p>No direct Reddit threads found for this number.</p>
-                  <button
-                    type="button"
-                    className="sr-secondary-btn"
-                    onClick={() => setResultTab('social')}
-                  >
-                    Open Social &amp; Web Matrix
-                  </button>
+                  {!hasAutoWebEngine ? (
+                    <>
+                      <p>
+                        Connect a free <strong>Serper.dev</strong> API key (or deploy the included Cloudflare Worker) so ScamRadar automatically fetches Facebook, Threads, X, Reddit, TikTok &amp; Spam DB results directly into this page.
+                      </p>
+                      <button
+                        type="button"
+                        className="sr-primary-btn small"
+                        onClick={() => {
+                          openSettings();
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                      >
+                        <Settings2 size={15} />
+                        <span>Connect Auto-Search Engine</span>
+                      </button>
+                    </>
+                  ) : (
+                    <p>
+                      No public posts or spam directory pages indexed on Google for <strong>{normalized.e164}</strong>.
+                      If this scam was only shared inside a private Facebook group or WhatsApp chat, report it to Community Reports so others are warned!
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div className="sr-hits-list">
-                  {liveHits.map((hit) => (
+                  {filteredHits.map((hit) => (
                     <a
                       key={hit.id}
                       href={hit.url}
@@ -823,16 +802,18 @@ export default function ScamRadar() {
                       className={`sr-hit-card ${hit.isScamSignal ? 'scam-signal' : ''}`}
                     >
                       <div className="sr-hit-meta">
-                        <span className="sr-hit-platform">{hit.platform}</span>
+                        <span className={`sr-hit-platform plat-${hit.platform.toLowerCase().replace(/\s+/g, '-')}`}>
+                          {hit.platform}
+                        </span>
                         {hit.community && <span className="sr-hit-comm">{hit.community}</span>}
-                        {hit.isScamSignal && <span className="sr-hit-flag">Scam Signal</span>}
-                        <span className="sr-hit-date">{hit.createdAt}</span>
+                        {hit.isScamSignal && <span className="sr-hit-flag">Scam / Spam Signal</span>}
+                        {hit.createdAt && <span className="sr-hit-date">{hit.createdAt}</span>}
                       </div>
                       <div className="sr-hit-title">
                         <span>{hit.title}</span>
                         <ExternalLink size={14} />
                       </div>
-                      <p className="sr-hit-snippet">{hit.snippet}</p>
+                      <p className="sr-hit-snippet">{hit.snippet || hit.url}</p>
                       {hit.matchedKeywords.length > 0 && (
                         <div className="sr-keyword-chips">
                           {hit.matchedKeywords.map((kw) => (
@@ -847,7 +828,7 @@ export default function ScamRadar() {
             </section>
           )}
 
-          {/* TAB 4: Community Reports (Firestore) */}
+          {/* TAB 2: Community Reports (Firestore) */}
           {resultTab === 'community' && (
             <section className="sr-glass-card sr-tab-panel">
               <div className="sr-panel-header">
@@ -910,13 +891,120 @@ export default function ScamRadar() {
               )}
             </section>
           )}
+
+          {/* TAB 3: Optional Gemini AI Summary */}
+          {resultTab === 'ai' && (
+            <section className="sr-glass-card sr-tab-panel">
+              {aiError && (
+                <div className="sr-info-banner">
+                  <AlertTriangle size={15} />
+                  <div>Gemini AI error: {aiError}</div>
+                </div>
+              )}
+
+              {aiResult ? (
+                <div className="sr-ai-report">
+                  <div className="sr-ai-meta-grid">
+                    <div className="sr-ai-stat">
+                      <span className="sr-ai-stat-label">Web Verdict</span>
+                      <span className={`sr-ai-stat-val verdict-${aiResult.verdict.toLowerCase()}`}>
+                        {aiResult.verdict}
+                      </span>
+                    </div>
+                    <div className="sr-ai-stat">
+                      <span className="sr-ai-stat-label">Detected Caller / Entity</span>
+                      <span className="sr-ai-stat-val">{aiResult.callerIdentity}</span>
+                    </div>
+                    <div className="sr-ai-stat">
+                      <span className="sr-ai-stat-label">Category / Type</span>
+                      <span className="sr-ai-stat-val">{aiResult.scamType}</span>
+                    </div>
+                  </div>
+                  <p className="sr-ai-summary">{aiResult.summary}</p>
+                  {aiResult.findings.length > 0 && (
+                    <div className="sr-ai-block">
+                      <h4 className="sr-group-heading">Key Findings</h4>
+                      <ul className="sr-ai-findings">
+                        {aiResult.findings.map((f, idx) => (
+                          <li key={idx}>{f}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {aiResult.sources.length > 0 && (
+                    <div className="sr-ai-block">
+                      <h4 className="sr-group-heading">AI Sources ({aiResult.sources.length})</h4>
+                      <div className="sr-sources-list">
+                        {aiResult.sources.map((src, idx) => (
+                          <a
+                            key={idx}
+                            href={src.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="sr-source-chip"
+                          >
+                            <span>{src.title}</span>
+                            <ExternalLink size={12} />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="sr-empty-state">
+                  <p>No AI summary available for this lookup.</p>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* TAB 4: Manual Fallback Links */}
+          {resultTab === 'manual' && (
+            <section className="sr-glass-card sr-tab-panel">
+              <div className="sr-panel-header">
+                <div>
+                  <h3>Manual Fallback Links (Login-Walled Sites)</h3>
+                  <p>
+                    Only needed if you want to manually check private Facebook groups you&apos;ve joined or official PDRM Semak Mule.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="sr-secondary-btn"
+                  onClick={() => copyText(searchMatrix.booleanQuery, 'boolean')}
+                >
+                  {copiedKey === 'boolean' ? <Check size={14} /> : <Copy size={14} />}
+                  <span>{copiedKey === 'boolean' ? 'Copied Query' : 'Copy Boolean Query'}</span>
+                </button>
+              </div>
+              <div className="sr-link-grid">
+                {searchMatrix.links.map((item) => (
+                  <a
+                    key={item.id}
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="sr-platform-card"
+                  >
+                    <div className="sr-platform-top">
+                      <span className="sr-platform-badge">{item.badge}</span>
+                      <ExternalLink size={14} className="sr-ext-icon" />
+                    </div>
+                    <div className="sr-platform-name">{item.name}</div>
+                    <div className="sr-platform-desc">{item.description}</div>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
 
       {/* Disclaimer Footer */}
       <footer className="sr-footer">
         <p>
-          ScamRadar searches live Google web/spam directory results, open Reddit threads, and community reports.
+          ScamRadar automatically queries public web, social media, spam directories, and community reports.
           Always double-check with official authorities (e.g., PDRM CCID / Semak Mule) as phone numbers can be spoofed or recycled.
         </p>
       </footer>

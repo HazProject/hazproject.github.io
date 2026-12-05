@@ -1,0 +1,7 @@
+name = "scamradar-api"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Optional: restrict to your GitHub Pages origin, or leave "*" for any origin
+ALLOWED_ORIGIN = "*"

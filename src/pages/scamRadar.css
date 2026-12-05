@@ -447,6 +447,85 @@
   background: rgba(192, 132, 252, 0.16);
 }
 
+/* Settings Drawer Multi-Engine */
+.sr-settings-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.sr-setting-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.sr-setting-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.sr-setting-label span {
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.sr-key-help code {
+  background: rgba(255, 255, 255, 0.1);
+  padding: 0.1rem 0.35rem;
+  border-radius: 5px;
+  font-size: 0.76rem;
+}
+
+/* Platform Filter Pills */
+.sr-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.sr-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.sr-filter-pill:hover {
+  border-color: rgba(192, 132, 252, 0.45);
+  color: #fff;
+}
+
+.sr-filter-pill.active {
+  background: rgba(192, 132, 252, 0.22);
+  border-color: #c084fc;
+  color: #fff;
+}
+
+.sr-filter-count {
+  font-size: 0.7rem;
+  opacity: 0.75;
+}
+
+/* Platform color accents */
+.sr-hit-platform.plat-spam-db { color: #fca5a5; }
+.sr-hit-platform.plat-facebook { color: #93c5fd; }
+.sr-hit-platform.plat-threads { color: #e2e8f0; }
+.sr-hit-platform.plat-x { color: #cbd5e1; }
+.sr-hit-platform.plat-reddit { color: #fdba74; }
+.sr-hit-platform.plat-tiktok { color: #f9a8d4; }
+.sr-hit-platform.plat-telegram { color: #7dd3fc; }
+
 /* Recent Reports Strip */
 .sr-recent-strip {
   margin-top: 1.15rem;
