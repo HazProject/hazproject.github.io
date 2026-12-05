@@ -102,9 +102,9 @@ const PROJECTS = [
     icon: '🛡️',
     tag: 'OSINT',
     title: 'ScamRadar',
-    desc: 'Internet-wide scam phone number detector. Uses live Google Search AI grounding to scan Facebook, Threads, X, Reddit, Truecaller snippets, Tellows, WhoCallsMe & community reports in one lookup.',
+    desc: 'Malaysia anti-scam toolkit: Phone & Web OSINT detector plus a Rental & Homestay Scam Shield that cross-checks Airbnb/Agoda listings, mule bank accounts, LPPEH agent REN tags, and community reports.',
     link: '/#/scamradar',
-    tech: ['React', 'Gemini Search AI', 'Firebase', 'Reddit API', 'OSINT'],
+    tech: ['React', 'Serper API', 'Gemini 3.5', 'Firebase', 'Malaysia MY'],
   },
 ];
 

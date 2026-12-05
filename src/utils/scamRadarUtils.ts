@@ -947,3 +947,285 @@ export function calculateRiskScore(
     ],
   };
 }
+
+// ==========================================
+// MALAYSIA RENTAL & HOMESTAY SCAM SHIELD
+// ==========================================
+
+export interface RentalRedFlag {
+  id: string;
+  label: string;
+  detail: string;
+  weight: number;
+}
+
+export const RENTAL_RED_FLAGS: RentalRedFlag[] = [
+  {
+    id: 'personal_bank',
+    label: 'Deposit asked to a personal bank account',
+    detail: 'Not a registered agency Sdn Bhd client account or verified owner matching IC + utility bill.',
+    weight: 30,
+  },
+  {
+    id: 'lockbox_homestay',
+    label: 'Key lockbox, digital passcode, Wi-Fi card or hotel toiletries inside',
+    detail: 'Classic sign the unit is an Airbnb / Agoda homestay booked for 1–2 nights by a scammer.',
+    weight: 28,
+  },
+  {
+    id: 'no_ownership_proof',
+    label: 'Refuses to show TNB/water bill, Strata Title, or confirm with management office',
+    detail: 'Real owners can prove ownership with utility bills, S&P, or condo management verification.',
+    weight: 25,
+  },
+  {
+    id: 'rush_deposit',
+    label: 'Pressuring you to pay booking fee / deposit immediately',
+    detail: 'Claims "3 other tenants want it today, transfer now to lock the unit."',
+    weight: 18,
+  },
+  {
+    id: 'too_cheap',
+    label: 'Price is way below market rate for a fully furnished unit',
+    detail: 'Scammers price units 30–50% below normal rental to attract fast deposits.',
+    weight: 15,
+  },
+  {
+    id: 'unverified_ren',
+    label: 'No LPPEH REN/REA tag or refuses to share agency details',
+    detail: 'All legitimate Malaysian property agents are registered on search.lppeh.gov.my.',
+    weight: 18,
+  },
+];
+
+export const MALAYSIA_BANKS = [
+  'Maybank',
+  'CIMB Bank',
+  'Public Bank',
+  'RHB Bank',
+  'Hong Leong Bank',
+  'AmBank',
+  'Bank Islam',
+  'Bank Rakyat',
+  'BSN',
+  'UOB Malaysia',
+  'OCBC Malaysia',
+  'HSBC Malaysia',
+  'GXBank / Touch n Go / Boost / DuitNow',
+  'Other Bank',
+];
+
+export interface RentalCheckInput {
+  propertyName: string;
+  area: string;
+  phone: string;
+  bankAccount: string;
+  agentName: string;
+  renNumber: string;
+  checkedFlags: string[];
+}
+
+export interface RentalScanHit {
+  id: string;
+  category: 'homestay' | 'scam_warning';
+  platform: string;
+  title: string;
+  snippet: string;
+  url: string;
+  matchedKeywords: string[];
+}
+
+export interface RentalCommunityReport {
+  id: string;
+  propertyName: string;
+  propertyKey: string;
+  area: string;
+  phoneKey: string;
+  displayPhone: string;
+  bankAccount: string;
+  bankName: string;
+  agentName: string;
+  scamType: string;
+  description: string;
+  upvotes: number;
+  createdAt: number;
+}
+
+export function normalizePropertyKey(name: string): string {
+  return (name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function classifyHomestayPlatform(url: string): string {
+  const u = (url || '').toLowerCase();
+  if (u.includes('airbnb.')) return 'Airbnb';
+  if (u.includes('agoda.')) return 'Agoda';
+  if (u.includes('booking.com')) return 'Booking.com';
+  if (u.includes('traveloka.')) return 'Traveloka';
+  if (u.includes('vrbo.') || u.includes('homestay.')) return 'Homestay';
+  if (u.includes('facebook.com')) return 'Facebook';
+  if (u.includes('reddit.com')) return 'Reddit';
+  if (u.includes('lowyat.net')) return 'Lowyat Forum';
+  if (u.includes('tiktok.com')) return 'TikTok';
+  if (u.includes('threads.')) return 'Threads';
+  return 'Web';
+}
+
+export async function searchRentalScamAndHomestay(
+  input: RentalCheckInput,
+  options: { serperKey?: string }
+): Promise<{ homestayHits: RentalScanHit[]; scamHits: RentalScanHit[]; error?: string }> {
+  const serperKey = (options.serperKey || '').trim();
+  if (!serperKey) return { homestayHits: [], scamHits: [] };
+
+  const prop = input.propertyName.trim();
+  const area = input.area.trim();
+  const bankDigits = input.bankAccount.replace(/\D/g, '');
+  const phoneDigits = input.phone.replace(/\D/g, '');
+  const agent = input.agentName.trim();
+
+  const homestayQueries: string[] = [];
+  const scamQueries: string[] = [];
+
+  if (prop) {
+    homestayQueries.push(
+      `(site:airbnb.com OR site:airbnb.com.my OR site:agoda.com OR site:booking.com OR site:traveloka.com) "${prop}" ${area}`.trim()
+    );
+    scamQueries.push(
+      `"${prop}" ${area} (scam OR scammer OR penipu OR "fake agent" OR "rental scam" OR "homestay scam" OR deposit)`.trim()
+    );
+  }
+
+  if (bankDigits.length >= 8) {
+    scamQueries.push(`"${bankDigits}" (scam OR penipu OR tipu OR mule OR "keldai akaun" OR deposit)`);
+  }
+
+  if (phoneDigits.length >= 8) {
+    scamQueries.push(`("${phoneDigits}" OR "${input.phone.trim()}") (scam OR penipu OR rental OR sewa OR deposit)`);
+  }
+
+  if (agent.length >= 3) {
+    scamQueries.push(`"${agent}" (scam OR penipu OR "fake agent" OR rental OR sewa OR deposit)`);
+  }
+
+  const runSerper = async (q: string) => {
+    const res = await fetch('https://google.serper.dev/search', {
+      method: 'POST',
+      headers: {
+        'X-API-KEY': serperKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ q, gl: 'my', num: 8 }),
+    });
+    if (!res.ok) throw new Error(`Serper HTTP ${res.status}`);
+    const data = await res.json();
+    return data.organic || [];
+  };
+
+  try {
+    const [homestaySettled, scamSettled] = await Promise.all([
+      Promise.allSettled(homestayQueries.map(runSerper)),
+      Promise.allSettled(scamQueries.map(runSerper)),
+    ]);
+
+    const seenHomestay = new Set<string>();
+    const homestayHits: RentalScanHit[] = [];
+    for (const item of homestaySettled) {
+      if (item.status !== 'fulfilled') continue;
+      for (const r of item.value) {
+        if (!r.link || seenHomestay.has(r.link)) continue;
+        seenHomestay.add(r.link);
+        homestayHits.push({
+          id: `home-${homestayHits.length}`,
+          category: 'homestay',
+          platform: classifyHomestayPlatform(r.link),
+          title: r.title || r.link,
+          snippet: r.snippet || '',
+          url: r.link,
+          matchedKeywords: ['Short-term Homestay'],
+        });
+      }
+    }
+
+    const seenScam = new Set<string>();
+    const scamHits: RentalScanHit[] = [];
+    for (const item of scamSettled) {
+      if (item.status !== 'fulfilled') continue;
+      for (const r of item.value) {
+        if (!r.link || seenScam.has(r.link)) continue;
+        if (isGarbageResult(r.title || '', r.snippet || '', r.link)) continue;
+        const kws = detectScamKeywords(`${r.title || ''} ${r.snippet || ''}`);
+        if (kws.length === 0) continue;
+        seenScam.add(r.link);
+        scamHits.push({
+          id: `rwarn-${scamHits.length}`,
+          category: 'scam_warning',
+          platform: classifyHomestayPlatform(r.link),
+          title: r.title || r.link,
+          snippet: r.snippet || '',
+          url: r.link,
+          matchedKeywords: kws,
+        });
+      }
+    }
+
+    return { homestayHits, scamHits };
+  } catch (err: any) {
+    return { homestayHits: [], scamHits: [], error: err?.message || 'Rental web sweep failed' };
+  }
+}
+
+export function calculateRentalRiskScore(
+  checkedFlags: string[],
+  communityReports: RentalCommunityReport[],
+  homestayHits: RentalScanHit[],
+  scamHits: RentalScanHit[]
+): RiskAssessment {
+  let score = 0;
+  const reasons: string[] = [];
+
+  if (communityReports.length > 0) {
+    score += Math.min(75, communityReports.length * 40);
+    reasons.push(
+      `🚨 ${communityReports.length} matching Rental Scam Report${communityReports.length > 1 ? 's' : ''} in ScamRadar Malaysia DB!`
+    );
+  }
+
+  for (const flagId of checkedFlags) {
+    const flag = RENTAL_RED_FLAGS.find((f) => f.id === flagId);
+    if (flag) {
+      score += flag.weight;
+      reasons.push(`Red flag: ${flag.label}`);
+    }
+  }
+
+  if (homestayHits.length > 0) {
+    score += 18;
+    reasons.push(
+      `⚠️ ${homestayHits.length} active Airbnb / Agoda / Booking.com homestay listing${homestayHits.length > 1 ? 's' : ''} found for this property — high Homestay Trap risk if unit has lockbox or personal-account deposit!`
+    );
+  }
+
+  if (scamHits.length > 0) {
+    score += Math.min(35, scamHits.length * 14);
+    reasons.push(`${scamHits.length} public rental scam discussion${scamHits.length > 1 ? 's' : ''} found online`);
+  }
+
+  score = Math.max(0, Math.min(100, score));
+
+  if (score === 0) {
+    return {
+      score: 0,
+      level: 'UNVERIFIED',
+      label: 'Always Verify Before Paying Deposit',
+      reasons: [
+        'No matching reports found yet — STILL verify ownership with the condo management office, check the agent on LPPEH, and check the bank account on PDRM Semak Mule before transferring.',
+      ],
+    };
+  }
+
+  if (score >= 65) return { score, level: 'CRITICAL', label: 'DO NOT TRANSFER DEPOSIT — High Homestay/Rental Scam Risk', reasons };
+  if (score >= 35) return { score, level: 'HIGH', label: 'High Risk — Verify With Management Office First', reasons };
+  return { score, level: 'CAUTION', label: 'Proceed With Caution — Verify Ownership & REN', reasons };
+}

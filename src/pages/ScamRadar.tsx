@@ -19,6 +19,8 @@ import {
   Settings2,
   X,
   Radar,
+  Phone,
+  Home,
 } from 'lucide-react';
 import {
   collection,
@@ -48,8 +50,10 @@ import {
   buildPlatformSearchLinks,
   calculateRiskScore,
 } from '../utils/scamRadarUtils';
+import RentalScamShield from '../components/RentalScamShield';
 import './scamRadar.css';
 
+type MainMode = 'phone' | 'rental';
 type ResultTab = 'results' | 'ai' | 'community' | 'manual';
 
 const STORAGE_KEYS = {
@@ -59,6 +63,7 @@ const STORAGE_KEYS = {
 };
 
 export default function ScamRadar() {
+  const [mainMode, setMainMode] = useState<MainMode>('phone');
   const [countryCode, setCountryCode] = useState('+60');
   const [phoneInput, setPhoneInput] = useState('');
 
@@ -357,6 +362,26 @@ export default function ScamRadar() {
 
       {/* Main Search Card */}
       <section className="sr-glass-card sr-input-card">
+        <div className="sr-mode-tabs">
+          <button
+            type="button"
+            className={`sr-mode-tab ${mainMode === 'phone' ? 'active' : ''}`}
+            onClick={() => setMainMode('phone')}
+          >
+            <Phone size={16} />
+            <span>Phone &amp; Web Lookup</span>
+          </button>
+          <button
+            type="button"
+            className={`sr-mode-tab ${mainMode === 'rental' ? 'active' : ''}`}
+            onClick={() => setMainMode('rental')}
+          >
+            <Home size={16} />
+            <span>Rental &amp; Homestay Scam Shield (MY)</span>
+          </button>
+        </div>
+
+        {mainMode === 'phone' && (
         <form className="sr-lookup-form" onSubmit={handleSearchSubmit}>
           <div className="sr-input-row">
             <select
@@ -529,10 +554,21 @@ export default function ScamRadar() {
             </div>
           )}
         </form>
+        )}
+
+        {mainMode === 'rental' && (
+          <RentalScamShield
+            serperKey={serperKey}
+            onOpenSettings={() => {
+              setMainMode('phone');
+              openSettings();
+            }}
+          />
+        )}
       </section>
 
-      {/* Results Area */}
-      {normalized && risk && searchMatrix && (
+      {/* Results Area (Phone Mode) */}
+      {mainMode === 'phone' && normalized && risk && searchMatrix && (
         <div className="sr-results-container">
           {/* Risk Summary Card */}
           <section className={`sr-glass-card sr-risk-card risk-${risk.level.toLowerCase()}`}>
