@@ -6,6 +6,7 @@ import ProjectCard from './components/ProjectCard';
 import Consumptioness from './pages/Consumptioness';
 import MiRew from './pages/MiRew';
 import ScamRadar from './pages/ScamRadar';
+import GroceryCompare from './pages/GroceryCompare';
 import { AdBanner } from './components/AdBanner';
 
 class ErrorBoundary extends React.Component {
@@ -105,6 +106,15 @@ const PROJECTS = [
     desc: 'Malaysia anti-scam toolkit: Phone & Web OSINT detector plus a Rental & Homestay Scam Shield that cross-checks Airbnb/Agoda listings, mule bank accounts, LPPEH agent REN tags, and community reports.',
     link: '/#/scamradar',
     tech: ['React', 'Serper API', 'Gemini 3.5', 'Firebase', 'Malaysia MY'],
+  },
+  {
+    id: 'uk-basket',
+    icon: '🛒',
+    tag: 'UK Tool',
+    title: 'UK Basket',
+    desc: 'Compare Asda, Tesco, Tesco Express, Sainsbury\'s, Aldi, Lidl & Waitrose with Loyalty (Clubcard, Nectar, Lidl Plus, Asda Rewards, myWaitrose) vs Non-Loyalty toggle. Add items once to compare all 7 store totals, generate order reference checklists, and reorder saved shops in 1 click.',
+    link: '/#/grocery-compare',
+    tech: ['React', '7 UK Stores', 'Loyalty Toggle', 'Daily Feed', 'Saved Orders'],
   },
 ];
 
@@ -329,6 +339,7 @@ export default function App() {
         <Route path="/consumptioness" element={<Consumptioness />} />
         <Route path="/mirew" element={<MiRew />} />
         <Route path="/scamradar" element={<ScamRadar />} />
+        <Route path="/grocery-compare" element={<GroceryCompare />} />
       </Routes>
     </Router>
   );

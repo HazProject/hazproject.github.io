@@ -1,0 +1,39 @@
+name: Daily UK Grocery Price Update
+
+on:
+  schedule:
+    # Runs every day at 06:00 UTC (06:00 GMT / 07:00 BST)
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-prices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Refresh UK Grocery Prices
+        env:
+          ENABLE_LIVE_FETCH: '1'
+        run: node scripts/update-grocery-prices.mjs
+
+      - name: Commit & push daily price update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/data/uk-grocery-prices.json data/uk-grocery-prices.json
+          if git diff --staged --quiet; then
+            echo "No price changes today."
+          else
+            git commit -m "chore(grocery): daily UK supermarket price update ($(date -u +'%Y-%m-%d'))"
+            git push
+          fi
