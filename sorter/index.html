@@ -126,6 +126,21 @@
             margin-bottom: 24px;
             text-shadow: 0 2px 4px rgba(0,0,0,0.5);
         }
+        .flash-read-text {
+            display: block;
+            font-weight: 700;
+            animation: flashRead 0.9s infinite alternate ease-in-out;
+        }
+        @keyframes flashRead {
+            0% {
+                color: #ffffff;
+                text-shadow: 0 0 8px rgba(255, 255, 255, 0.6);
+            }
+            100% {
+                color: #ff4d4d;
+                text-shadow: 0 0 18px rgba(255, 45, 45, 0.95), 0 0 30px rgba(255, 45, 45, 0.6);
+            }
+        }
         .pin-step {
             display: flex;
             flex-direction: column;
@@ -613,7 +628,7 @@
             <div class="modal-title">WARNING</div>
             <div class="modal-warning-text" style="font-weight: 500; font-size: 1.05rem; line-height: 1.65; text-align: center;">
                 <strong style="display: block; font-size: 1.25rem; color: #ff5555; margin-bottom: 10px;">No need to use this, why bother? Just do it manually!</strong>
-                You don't even know how to operate this, and yet you're ordering people around to print it for you? Zero effort to learn, gold medal in complaining. Love that for you.
+                <span class="flash-read-text">You don't even know how to operate this, and yet you're ordering people around to print it for you? Zero effort to learn, gold medal in complaining. Love that for you.</span>
             </div>
             <div class="pin-step">
                 <div class="pin-label">Enter the 4-digit PIN to continue:</div>
