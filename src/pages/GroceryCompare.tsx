@@ -247,14 +247,15 @@ const BRAND_ACCENTS: Record<string, string> = {
 function getBrandRibbon(brand?: string, isBranded?: boolean, isExclusive?: boolean): string {
   if (!isBranded || !brand || brand === 'Own Brand') return 'OWN BRAND';
   if (isExclusive) {
-    if (brand.toLowerCase().includes('aldi')) return 'ALDI ONLY';
-    if (brand.toLowerCase().includes('lidl')) return 'LIDL ONLY';
-    if (brand.toLowerCase().includes('tesco')) return 'TESCO ONLY';
-    if (brand.toLowerCase().includes('waitrose')) return 'WAITROSE';
-    if (brand.toLowerCase().includes('taste')) return 'SAINSBURYS';
-    if (brand.toLowerCase().includes('asda')) return 'ASDA ONLY';
+    const low = brand.toLowerCase();
+    if (low.includes('aldi')) return 'ALDI ONLY';
+    if (low.includes('lidl')) return 'LIDL ONLY';
+    if (low.includes('tesco')) return 'TESCO ONLY';
+    if (low.includes('waitrose')) return 'WAITROSE';
+    if (low.includes('taste')) return "SAINSBURY'S";
+    if (low.includes('asda')) return 'ASDA ONLY';
   }
-  return brand.length > 10 ? brand.slice(0, 10) : brand;
+  return brand;
 }
 
 /* ── Standardized Product Tile (consistent dark-glass frame for Branded & Own-Brand) ── */

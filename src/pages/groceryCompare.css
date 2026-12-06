@@ -463,8 +463,8 @@
 
 .gc-product-tile {
   position: relative;
-  width: 64px;
-  height: 64px;
+  width: 74px;
+  height: 74px;
   border-radius: 14px;
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.09), rgba(15, 13, 24, 0.85));
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -518,16 +518,15 @@
   right: 0;
   bottom: 0;
   padding: 2px 4px;
-  font-size: 0.56rem;
+  font-size: 0.52rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  word-break: break-word;
   color: #fff;
-  background: rgba(13, 11, 21, 0.86);
+  background: rgba(13, 11, 21, 0.88);
   backdrop-filter: blur(6px);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
