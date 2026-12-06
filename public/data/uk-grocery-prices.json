@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "currency": "GBP",
   "symbol": "£",
-  "lastUpdated": "2026-12-06T04:08:07.001Z",
+  "lastUpdated": "2026-12-06T04:14:08.210Z",
   "updateSchedule": "Daily 06:00 UK (GitHub Actions)",
   "liveSyncedItems": 0,
   "stores": [
@@ -84,12 +84,14 @@
         "asda": {
           "regular": 4.25,
           "loyalty": 3.5,
-          "loyaltyTag": "Asda Rewards"
+          "loyaltyTag": "Asda Rewards",
+          "promo": "Rollback Deal"
         },
         "tesco": {
           "regular": 4.5,
           "loyalty": 3.5,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard Promo"
         },
         "tesco_express": {
           "regular": 4.85,
@@ -129,7 +131,8 @@
         "tesco": {
           "regular": 4.5,
           "loyalty": 3,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard Promo · -33%"
         },
         "tesco_express": {
           "regular": 4.95,
@@ -139,7 +142,8 @@
         "sainsburys": {
           "regular": 4.5,
           "loyalty": 3,
-          "loyaltyTag": "Nectar"
+          "loyaltyTag": "Nectar",
+          "promo": "Nectar Deal · -33%"
         },
         "aldi": null,
         "lidl": null,
@@ -327,7 +331,8 @@
         "tesco": {
           "regular": 4,
           "loyalty": 3,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard Promo"
         },
         "tesco_express": {
           "regular": 4.5,
@@ -345,7 +350,8 @@
         "lidl": {
           "regular": 3.49,
           "loyalty": 2.99,
-          "loyaltyTag": "Lidl Plus"
+          "loyaltyTag": "Lidl Plus",
+          "promo": "Lidl Plus Offer"
         },
         "waitrose": {
           "regular": 4,
@@ -368,7 +374,8 @@
         "asda": {
           "regular": 3.4,
           "loyalty": 2.75,
-          "loyaltyTag": "Asda Rewards"
+          "loyaltyTag": "Asda Rewards",
+          "promo": "Rollback Deal"
         },
         "tesco": {
           "regular": 3.5,
@@ -423,7 +430,8 @@
         "sainsburys": {
           "regular": 3.4,
           "loyalty": 2.5,
-          "loyaltyTag": "Nectar"
+          "loyaltyTag": "Nectar",
+          "promo": "Nectar Deal"
         },
         "aldi": null,
         "lidl": null,
@@ -653,7 +661,8 @@
         "tesco": {
           "regular": 3.75,
           "loyalty": 2.75,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard Promo"
         },
         "tesco_express": {
           "regular": 4.25,
@@ -663,7 +672,8 @@
         "sainsburys": {
           "regular": 3.75,
           "loyalty": 2.75,
-          "loyaltyTag": "Nectar"
+          "loyaltyTag": "Nectar",
+          "promo": "Nectar Deal"
         },
         "aldi": null,
         "lidl": null,
@@ -693,7 +703,8 @@
         "tesco": {
           "regular": 2.15,
           "loyalty": 1.5,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard Deal"
         },
         "tesco_express": {
           "regular": 2.5,
@@ -737,7 +748,8 @@
         "tesco": {
           "regular": 2.5,
           "loyalty": 1.65,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard Promo · -34%"
         },
         "tesco_express": {
           "regular": 2.75,
@@ -747,7 +759,8 @@
         "sainsburys": {
           "regular": 2.5,
           "loyalty": 1.65,
-          "loyaltyTag": "Nectar"
+          "loyaltyTag": "Nectar",
+          "promo": "Nectar Deal · -34%"
         },
         "aldi": {
           "regular": 1.99
@@ -783,7 +796,8 @@
         "tesco": {
           "regular": 2.65,
           "loyalty": 1.85,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard Deal"
         },
         "tesco_express": {
           "regular": 2.95,
@@ -804,7 +818,8 @@
         "waitrose": {
           "regular": 2.7,
           "loyalty": 2,
-          "loyaltyTag": "myWaitrose"
+          "loyaltyTag": "myWaitrose",
+          "promo": "myWaitrose Offer"
         }
       },
       "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/2011547/1/640x640.jpg"
@@ -950,12 +965,14 @@
         "asda": {
           "regular": 7.5,
           "loyalty": 5.5,
-          "loyaltyTag": "Asda Rewards"
+          "loyaltyTag": "Asda Rewards",
+          "promo": "Rollback · Save £2"
         },
         "tesco": {
           "regular": 8.1,
           "loyalty": 5.5,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard · Save £2.60"
         },
         "tesco_express": {
           "regular": 8.75,
@@ -965,7 +982,8 @@
         "sainsburys": {
           "regular": 8.1,
           "loyalty": 5.5,
-          "loyaltyTag": "Nectar"
+          "loyaltyTag": "Nectar",
+          "promo": "Nectar · Save £2.60"
         },
         "aldi": null,
         "lidl": null,
@@ -990,12 +1008,14 @@
         "asda": {
           "regular": 3.25,
           "loyalty": 2.5,
-          "loyaltyTag": "Asda Rewards"
+          "loyaltyTag": "Asda Rewards",
+          "promo": "Rollback Deal"
         },
         "tesco": {
           "regular": 3.5,
           "loyalty": 2.5,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard Promo"
         },
         "tesco_express": {
           "regular": 3.95,
@@ -1075,7 +1095,8 @@
         "tesco": {
           "regular": 5,
           "loyalty": 3.75,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard Deal"
         },
         "tesco_express": {
           "regular": 5.75,
@@ -1085,7 +1106,8 @@
         "sainsburys": {
           "regular": 5,
           "loyalty": 3.75,
-          "loyaltyTag": "Nectar"
+          "loyaltyTag": "Nectar",
+          "promo": "Nectar Deal"
         },
         "aldi": {
           "regular": 4.49
@@ -1240,12 +1262,14 @@
         "asda": {
           "regular": 5.25,
           "loyalty": 3.75,
-          "loyaltyTag": "Asda Rewards"
+          "loyaltyTag": "Asda Rewards",
+          "promo": "Rollback · Save £1.50"
         },
         "tesco": {
           "regular": 5.5,
           "loyalty": 3.75,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard · Save £1.75"
         },
         "tesco_express": {
           "regular": 5.95,
@@ -1255,7 +1279,8 @@
         "sainsburys": {
           "regular": 5.5,
           "loyalty": 3.75,
-          "loyaltyTag": "Nectar"
+          "loyaltyTag": "Nectar",
+          "promo": "Nectar · Save £1.75"
         },
         "aldi": null,
         "lidl": null,
@@ -1330,7 +1355,8 @@
         "tesco": {
           "regular": 9,
           "loyalty": 6,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard Promo · -33%"
         },
         "tesco_express": {
           "regular": 9.75,
@@ -1340,7 +1366,8 @@
         "sainsburys": {
           "regular": 9,
           "loyalty": 6,
-          "loyaltyTag": "Nectar"
+          "loyaltyTag": "Nectar",
+          "promo": "Nectar Promo · -33%"
         },
         "aldi": null,
         "lidl": null,
@@ -1454,13 +1481,15 @@
         "tesco": {
           "regular": 9.5,
           "loyalty": 6,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard · Save £3.50"
         },
         "tesco_express": null,
         "sainsburys": {
           "regular": 9.5,
           "loyalty": 6,
-          "loyaltyTag": "Nectar"
+          "loyaltyTag": "Nectar",
+          "promo": "Nectar · Save £3.50"
         },
         "aldi": null,
         "lidl": null,
@@ -1553,7 +1582,8 @@
         "lidl": {
           "regular": 0.69,
           "loyalty": 0.55,
-          "loyaltyTag": "Lidl Plus"
+          "loyaltyTag": "Lidl Plus",
+          "promo": "Bakery App Deal"
         },
         "waitrose": null
       }
@@ -1607,7 +1637,8 @@
         "waitrose": {
           "regular": 1.75,
           "loyalty": 1.5,
-          "loyaltyTag": "myWaitrose"
+          "loyaltyTag": "myWaitrose",
+          "promo": "myWaitrose Offer"
         }
       }
     },
@@ -1650,7 +1681,8 @@
         "asda": {
           "regular": 4.25,
           "loyalty": 3.5,
-          "loyaltyTag": "Asda Rewards"
+          "loyaltyTag": "Asda Rewards",
+          "promo": "Rollback Deal"
         },
         "tesco": null,
         "tesco_express": null,
@@ -1927,12 +1959,14 @@
           "loyaltyTag": "Nectar"
         },
         "aldi": {
-          "regular": 1.49
+          "regular": 1.49,
+          "promo": "Super 6 Deal"
         },
         "lidl": {
           "regular": 1.49,
           "loyalty": 1.29,
-          "loyaltyTag": "Lidl Plus"
+          "loyaltyTag": "Lidl Plus",
+          "promo": "Lidl Plus Coupon"
         },
         "waitrose": {
           "regular": 2.15
@@ -1999,7 +2033,8 @@
           "regular": 0.82
         },
         "aldi": {
-          "regular": 0.75
+          "regular": 0.75,
+          "promo": "Super 6 Deal"
         },
         "lidl": {
           "regular": 0.75
@@ -2107,12 +2142,14 @@
           "loyaltyTag": "Nectar"
         },
         "aldi": {
-          "regular": 1.39
+          "regular": 1.39,
+          "promo": "Super 6 Deal"
         },
         "lidl": {
           "regular": 1.39,
           "loyalty": 1.19,
-          "loyaltyTag": "Lidl Plus"
+          "loyaltyTag": "Lidl Plus",
+          "promo": "Pick of the Week"
         },
         "waitrose": {
           "regular": 2.1,
@@ -2138,7 +2175,8 @@
         "tesco": {
           "regular": 4.6,
           "loyalty": 4.15,
-          "loyaltyTag": "Clubcard"
+          "loyaltyTag": "Clubcard",
+          "promo": "Clubcard Deal"
         },
         "tesco_express": {
           "regular": 5.15,
@@ -2156,7 +2194,8 @@
         "lidl": {
           "regular": 4.19,
           "loyalty": 3.89,
-          "loyaltyTag": "Lidl Plus"
+          "loyaltyTag": "Lidl Plus",
+          "promo": "Lidl Plus Offer"
         },
         "waitrose": {
           "regular": 5.5
@@ -2240,12 +2279,14 @@
         "lidl": {
           "regular": 3.49,
           "loyalty": 3.19,
-          "loyaltyTag": "Lidl Plus"
+          "loyaltyTag": "Lidl Plus",
+          "promo": "Lidl Plus Offer"
         },
         "waitrose": {
           "regular": 4.95,
           "loyalty": 4.25,
-          "loyaltyTag": "myWaitrose"
+          "loyaltyTag": "myWaitrose",
+          "promo": "myWaitrose Offer"
         }
       },
       "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8165185/1/640x640.jpg"

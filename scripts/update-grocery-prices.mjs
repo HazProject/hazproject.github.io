@@ -89,6 +89,97 @@ const STORES = [
   },
 ];
 
+// Per-store daily promo tags (can be refreshed daily by GitHub Actions)
+const DAILY_PROMOS = {
+  'lurpak-spreadable-400g': {
+    asda: 'Rollback Deal',
+    tesco: 'Clubcard Promo',
+  },
+  'cathedral-city-350g': {
+    tesco: 'Clubcard Promo · -33%',
+    sainsburys: 'Nectar Deal · -33%',
+  },
+  'heinz-beans-4pk': {
+    tesco: 'Clubcard Promo',
+    lidl: 'Lidl Plus Offer',
+  },
+  'heinz-ketchup-460g': {
+    asda: 'Rollback Deal',
+  },
+  'hellmanns-mayo-400g': {
+    sainsburys: 'Nectar Deal',
+  },
+  'kelloggs-crunchy-nut-500g': {
+    tesco: 'Clubcard Promo',
+    sainsburys: 'Nectar Deal',
+  },
+  'walkers-6pk': {
+    tesco: 'Clubcard Deal',
+  },
+  'pringles-original-185g': {
+    tesco: 'Clubcard Promo · -34%',
+    sainsburys: 'Nectar Deal · -34%',
+  },
+  'cadbury-dairy-milk-180g': {
+    tesco: 'Clubcard Deal',
+    waitrose: 'myWaitrose Offer',
+  },
+  'nescafe-gold-200g': {
+    asda: 'Rollback · Save £2',
+    tesco: 'Clubcard · Save £2.60',
+    sainsburys: 'Nectar · Save £2.60',
+  },
+  'tropicana-orange-900ml': {
+    asda: 'Rollback Deal',
+    tesco: 'Clubcard Promo',
+  },
+  'coca-cola-8pk': {
+    tesco: 'Clubcard Deal',
+    sainsburys: 'Nectar Deal',
+  },
+  'ben-jerrys-465ml': {
+    asda: 'Rollback · Save £1.50',
+    tesco: 'Clubcard · Save £1.75',
+    sainsburys: 'Nectar · Save £1.75',
+  },
+  'laundry-pods-30': {
+    tesco: 'Clubcard Promo · -33%',
+    sainsburys: 'Nectar Promo · -33%',
+  },
+  'dishwasher-tabs-40': {
+    tesco: 'Clubcard · Save £3.50',
+    sainsburys: 'Nectar · Save £3.50',
+  },
+  'apples-6pk': {
+    aldi: 'Super 6 Deal',
+    lidl: 'Lidl Plus Coupon',
+  },
+  'broccoli-350g': {
+    aldi: 'Super 6 Deal',
+  },
+  'avocados-2pk': {
+    aldi: 'Super 6 Deal',
+    lidl: 'Pick of the Week',
+  },
+  'chicken-breast-650g': {
+    lidl: 'Lidl Plus Offer',
+    tesco: 'Clubcard Deal',
+  },
+  'salmon-fillets-240g': {
+    waitrose: 'myWaitrose Offer',
+    lidl: 'Lidl Plus Offer',
+  },
+  'lidl-pastel-de-nata': {
+    lidl: 'Bakery App Deal',
+  },
+  'waitrose-duchy-milk': {
+    waitrose: 'myWaitrose Offer',
+  },
+  'asda-extra-special-pizza': {
+    asda: 'Rollback Deal',
+  },
+};
+
 // `null` for a store means that exact brand/product is NOT available at that supermarket.
 const BASELINE_PRODUCTS = [
   // ═══════════════════════════════════════════════════════════
@@ -1509,10 +1600,12 @@ async function main() {
       }
 
       const prevStorePrice = prevItem?.prices?.[store.id];
+      const promoLabel = DAILY_PROMOS[item.id]?.[store.id];
       const entry = {
         regular: basePrice.regular,
         ...(basePrice.loyalty !== undefined ? { loyalty: basePrice.loyalty } : {}),
         ...(basePrice.loyaltyTag ? { loyaltyTag: basePrice.loyaltyTag } : {}),
+        ...(promoLabel ? { promo: promoLabel } : {}),
       };
 
       if (enableLiveFetch && store.id === 'sainsburys') {
