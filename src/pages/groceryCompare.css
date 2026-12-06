@@ -461,82 +461,135 @@
   gap: 0.75rem;
 }
 
-.gc-product-thumb {
-  width: 54px;
-  height: 54px;
-  border-radius: 12px;
-  background: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  padding: 4px;
+.gc-product-tile {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.09), rgba(15, 13, 24, 0.85));
+  border: 1px solid rgba(255, 255, 255, 0.14);
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   overflow: hidden;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 
-.gc-product-thumb img {
+.gc-product-tile.branded {
+  border-color: rgba(168, 216, 234, 0.32);
+}
+
+.gc-product-tile.exclusive {
+  border-color: rgba(192, 132, 252, 0.45);
+}
+
+.gc-product-tile.clickable {
+  cursor: zoom-in;
+}
+
+.gc-product-tile-img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
+  filter: brightness(0.92) contrast(1.04);
+  transition: transform 0.2s ease;
 }
 
-.gc-product-thumb-sm {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
-  padding: 2px;
+.gc-product-tile.clickable:hover .gc-product-tile-img {
+  transform: scale(1.06);
 }
 
-.gc-product-emoji {
-  width: 54px;
-  height: 54px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.55rem;
-  flex-shrink: 0;
+.gc-product-tile-emoji {
+  font-size: 1.65rem;
+  line-height: 1;
+  margin-bottom: 12px;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
 }
 
-.gc-brand-badge {
+.gc-product-tile-ribbon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 4px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fff;
+  background: rgba(13, 11, 21, 0.86);
+  backdrop-filter: blur(6px);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.gc-product-tile-sm {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+}
+
+.gc-product-tile-sm .gc-product-tile-emoji {
+  font-size: 1.25rem;
+  margin-bottom: 0;
+}
+
+.gc-product-tile-sm .gc-product-tile-ribbon {
+  display: none;
+}
+
+.gc-brand-pill {
   display: inline-flex;
   align-items: center;
-  padding: 0.12rem 0.5rem;
+  gap: 0.25rem;
+  padding: 0.14rem 0.55rem;
   border-radius: 999px;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 700;
-  background: rgba(168, 216, 234, 0.15);
-  border: 1px solid rgba(168, 216, 234, 0.35);
+  letter-spacing: 0.01em;
+}
+
+.gc-brand-pill.branded {
+  background: rgba(168, 216, 234, 0.14);
+  border: 1px solid rgba(168, 216, 234, 0.34);
   color: #bae6fd;
-  margin-left: 0.4rem;
-  vertical-align: middle;
 }
 
-.gc-exclusive-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.12rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  background: rgba(192, 132, 252, 0.2);
+.gc-brand-pill.exclusive {
+  background: rgba(192, 132, 252, 0.18);
   border: 1px solid rgba(192, 132, 252, 0.45);
   color: #e9d5ff;
-  margin-left: 0.4rem;
-  vertical-align: middle;
+}
+
+.gc-brand-pill.own {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .gc-avail-badge {
-  padding: 0.15rem 0.5rem;
+  padding: 0.14rem 0.55rem;
   border-radius: 999px;
   background: rgba(251, 146, 60, 0.14);
   border: 1px solid rgba(251, 146, 60, 0.32);
   color: #fdba74;
   font-weight: 600;
+}
+
+.gc-lightbox-img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0.75rem;
+  margin-top: 0.85rem;
 }
 
 .gc-product-name {

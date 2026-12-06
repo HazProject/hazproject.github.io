@@ -201,35 +201,112 @@ function safeReadLS<T>(key: string, fallback: T): T {
   }
 }
 
-/* ── Product Thumbnail (real packshot with graceful emoji fallback) ── */
+const BRAND_ACCENTS: Record<string, string> = {
+  Lurpak: '#60a5fa',
+  'Cathedral City': '#38bdf8',
+  Alpro: '#34d399',
+  'Müller': '#60a5fa',
+  Warburtons: '#fb923c',
+  Hovis: '#f59e0b',
+  Heinz: '#ef4444',
+  "Hellmann's": '#facc15',
+  Dolmio: '#ef4444',
+  Tilda: '#38bdf8',
+  Nutella: '#f87171',
+  Marmite: '#facc15',
+  Weetabix: '#fbbf24',
+  "Kellogg's": '#f43f5e',
+  Walkers: '#facc15',
+  Pringles: '#ef4444',
+  Cadbury: '#a855f7',
+  "McVitie's": '#f59e0b',
+  Lindt: '#d97706',
+  'Yorkshire Tea': '#f97316',
+  Nescafe: '#d97706',
+  Tropicana: '#fb923c',
+  Innocent: '#4ade80',
+  'Coca-Cola': '#ef4444',
+  Pepsi: '#3b82f6',
+  McCain: '#facc15',
+  'Birds Eye': '#38bdf8',
+  "Ben & Jerry's": '#60a5fa',
+  Andrex: '#93c5fd',
+  Ariel: '#34d399',
+  Fairy: '#22c55e',
+  Plenty: '#38bdf8',
+  Finish: '#3b82f6',
+  Dove: '#93c5fd',
+  'Aldi Exclusive': '#00b4d8',
+  'Lidl Bakery': '#fbbf24',
+  'Tesco Finest': '#3b82f6',
+  'Waitrose Duchy Organic': '#65a30d',
+  'Taste the Difference': '#f06c00',
+  'Asda Extra Special': '#68a51c',
+};
+
+function getBrandRibbon(brand?: string, isBranded?: boolean, isExclusive?: boolean): string {
+  if (!isBranded || !brand || brand === 'Own Brand') return 'OWN BRAND';
+  if (isExclusive) {
+    if (brand.toLowerCase().includes('aldi')) return 'ALDI ONLY';
+    if (brand.toLowerCase().includes('lidl')) return 'LIDL ONLY';
+    if (brand.toLowerCase().includes('tesco')) return 'TESCO ONLY';
+    if (brand.toLowerCase().includes('waitrose')) return 'WAITROSE';
+    if (brand.toLowerCase().includes('taste')) return 'SAINSBURYS';
+    if (brand.toLowerCase().includes('asda')) return 'ASDA ONLY';
+  }
+  return brand.length > 10 ? brand.slice(0, 10) : brand;
+}
+
+/* ── Standardized Product Tile (consistent dark-glass frame for Branded & Own-Brand) ── */
 const ProductThumb: React.FC<{
   imageUrl?: string;
   emoji: string;
   alt: string;
+  brand?: string;
+  isBranded?: boolean;
+  isExclusive?: boolean;
   small?: boolean;
-}> = ({ imageUrl, emoji, alt, small }) => {
+  onPreview?: () => void;
+}> = ({ imageUrl, emoji, alt, brand, isBranded, isExclusive, small, onPreview }) => {
   const [failed, setFailed] = useState(false);
+  const accent = (brand && BRAND_ACCENTS[brand]) || (isExclusive ? '#c084fc' : isBranded ? '#a8d8ea' : '#64748b');
+  const ribbon = getBrandRibbon(brand, isBranded, isExclusive);
+  const hasPhoto = Boolean(imageUrl && !failed);
+  const variantClass = isExclusive ? 'exclusive' : isBranded ? 'branded' : '';
 
-  if (imageUrl && !failed) {
-    return (
-      <div className={`gc-product-thumb ${small ? 'gc-product-thumb-sm' : ''}`}>
+  return (
+    <div
+      className={`gc-product-tile ${variantClass} ${small ? 'gc-product-tile-sm' : ''} ${hasPhoto && onPreview ? 'clickable' : ''}`}
+      style={{
+        background: `linear-gradient(155deg, ${accent}26 0%, rgba(18, 16, 28, 0.92) 78%)`,
+        borderColor: `${accent}55`,
+      }}
+      onClick={hasPhoto && onPreview ? onPreview : undefined}
+      title={hasPhoto && onPreview ? 'Click to view full product photo' : alt}
+    >
+      {hasPhoto ? (
         <img
           src={imageUrl}
           alt={alt}
+          className="gc-product-tile-img"
           loading="lazy"
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
         />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="gc-product-emoji"
-      style={small ? { width: 36, height: 36, fontSize: '1.15rem', borderRadius: 9 } : undefined}
-    >
-      {emoji}
+      ) : (
+        <span className="gc-product-tile-emoji">{emoji}</span>
+      )}
+      {!small && (
+        <span
+          className="gc-product-tile-ribbon"
+          style={{
+            borderTopColor: `${accent}44`,
+            color: isBranded ? '#ffffff' : 'rgba(255,255,255,0.72)',
+          }}
+        >
+          {ribbon}
+        </span>
+      )}
     </div>
   );
 };
@@ -272,6 +349,7 @@ export default function GroceryCompare() {
   // Modals & Toast
   const [toast, setToast] = useState<string | null>(null);
   const [showAddCustom, setShowAddCustom] = useState(false);
+  const [previewProduct, setPreviewProduct] = useState<GroceryProduct | null>(null);
   const [editingPrice, setEditingPrice] = useState<{
     product: GroceryProduct;
     store: StoreInfo;
@@ -1175,6 +1253,10 @@ export default function GroceryCompare() {
                         imageUrl={product.imageUrl}
                         emoji={product.emoji}
                         alt={product.name}
+                        brand={product.brand}
+                        isBranded={product.isBranded}
+                        isExclusive={product.isExclusive}
+                        onPreview={() => setPreviewProduct(product)}
                       />
                       <div>
                         <div className="gc-product-name">
@@ -1182,14 +1264,23 @@ export default function GroceryCompare() {
                           <span style={{ color: 'rgba(255,255,255,0.45)', fontWeight: 400, fontSize: '0.84rem' }}>
                             · {product.unit}
                           </span>
-                          {product.isExclusive && product.brand && (
-                            <span className="gc-exclusive-badge">★ {product.brand}</span>
-                          )}
-                          {!product.isExclusive && product.isBranded && product.brand && (
-                            <span className="gc-brand-badge">{product.brand}</span>
-                          )}
                         </div>
                         <div className="gc-product-sub">
+                          <span
+                            className={`gc-brand-pill ${
+                              product.isExclusive
+                                ? 'exclusive'
+                                : product.isBranded
+                                ? 'branded'
+                                : 'own'
+                            }`}
+                          >
+                            {product.isExclusive
+                              ? `★ ${product.brand || 'Exclusive'}`
+                              : product.isBranded
+                              ? product.brand || 'Branded'
+                              : 'Own-Brand'}
+                          </span>
                           <span>{product.category}</span>
                           {bestStore && (
                             <span className="gc-best-badge">
@@ -1550,6 +1641,9 @@ export default function GroceryCompare() {
                           imageUrl={product.imageUrl}
                           emoji={product.emoji}
                           alt={product.name}
+                          brand={product.brand}
+                          isBranded={product.isBranded}
+                          isExclusive={product.isExclusive}
                           small
                         />
                         <div>
@@ -1712,6 +1806,9 @@ export default function GroceryCompare() {
                           imageUrl={item.imageUrl || liveProd?.imageUrl}
                           emoji={item.emoji}
                           alt={item.name}
+                          brand={item.brand || liveProd?.brand}
+                          isBranded={liveProd?.isBranded}
+                          isExclusive={liveProd?.isExclusive}
                           small
                         />
                         <div>
@@ -2021,6 +2118,31 @@ export default function GroceryCompare() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Modal: Product Photo Lightbox ── */}
+      {previewProduct && previewProduct.imageUrl && (
+        <div className="gc-modal-backdrop" onClick={() => setPreviewProduct(null)}>
+          <div className="gc-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 440 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+              <div>
+                <h3 style={{ color: '#fff', fontSize: '1.05rem' }}>{previewProduct.name}</h3>
+                <div style={{ fontSize: '0.78rem', color: 'rgba(255,255,255,0.6)', marginTop: '0.15rem' }}>
+                  {previewProduct.brand || 'Own-Brand'} · {previewProduct.unit} · {previewProduct.category}
+                </div>
+              </div>
+              <button className="gc-btn gc-btn-ghost gc-btn-sm" onClick={() => setPreviewProduct(null)}>
+                <X size={15} />
+              </button>
+            </div>
+            <img
+              src={previewProduct.imageUrl}
+              alt={previewProduct.name}
+              className="gc-lightbox-img"
+              referrerPolicy="no-referrer"
+            />
           </div>
         </div>
       )}
