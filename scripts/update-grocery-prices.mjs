@@ -5,10 +5,11 @@
  * Runs daily via GitHub Actions (.github/workflows/update-grocery-prices.yml)
  * or manually via `node scripts/update-grocery-prices.mjs`.
  *
- * Updates `public/data/uk-grocery-prices.json` and `data/uk-grocery-prices.json`
- * with the latest daily timestamp, attempts public supermarket JSON checks where
- * accessible (with graceful fallback to verified UK supermarket baseline prices),
- * and records previous-day prices so the UI can show daily price movements.
+ * Supports:
+ * - 7 UK supermarkets (Asda, Tesco, Tesco Express, Sainsbury's, Aldi, Lidl, Waitrose)
+ * - Branded items, Own-Brand staples, and Single-Store Exclusives
+ * - Explicit `null` prices when an item/brand is NOT stocked at a store
+ * - Automatic Open Food Facts UK product photo lookup (`FETCH_IMAGES=1` or missing image)
  */
 
 import fs from 'node:fs';
@@ -88,13 +89,850 @@ const STORES = [
   },
 ];
 
-// Verified UK GBP (£) grocery catalog across all 7 stores (regular + loyalty prices)
-// Tesco Express reflects typical UK convenience store pricing (~8-15% markup on non-Clubcard items).
+// `null` for a store means that exact brand/product is NOT available at that supermarket.
 const BASELINE_PRODUCTS = [
-  // ── DAIRY & EGGS ──
+  // ═══════════════════════════════════════════════════════════
+  // POPULAR UK BRANDED ITEMS (some NOT stocked at Aldi / Lidl / Tesco Express)
+  // ═══════════════════════════════════════════════════════════
+  {
+    id: 'lurpak-spreadable-400g',
+    name: 'Lurpak Slightly Salted Spreadable',
+    brand: 'Lurpak',
+    isBranded: true,
+    unit: '400g',
+    category: 'Dairy & Eggs',
+    emoji: '🧈',
+    searchQuery: 'lurpak slightly salted spreadable 400g',
+    offQuery: 'lurpak slightly salted spreadable',
+    prices: {
+      asda: { regular: 4.25, loyalty: 3.50, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 4.50, loyalty: 3.50, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 4.85, loyalty: 3.85, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 4.50, loyalty: 3.50, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 4.50, loyalty: 3.75, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'cathedral-city-350g',
+    name: 'Cathedral City Mature Cheddar',
+    brand: 'Cathedral City',
+    isBranded: true,
+    unit: '350g',
+    category: 'Dairy & Eggs',
+    emoji: '🧀',
+    searchQuery: 'cathedral city mature cheddar 350g',
+    offQuery: 'cathedral city mature cheddar',
+    prices: {
+      asda: { regular: 4.25, loyalty: 3.00, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 4.50, loyalty: 3.00, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 4.95, loyalty: 3.50, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 4.50, loyalty: 3.00, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 4.65, loyalty: 3.25, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'alpro-oat-1l',
+    name: 'Alpro Barista Oat Drink',
+    brand: 'Alpro',
+    isBranded: true,
+    unit: '1L',
+    category: 'Dairy & Eggs',
+    emoji: '🌾',
+    searchQuery: 'alpro barista oat 1l',
+    offQuery: 'alpro oat barista',
+    prices: {
+      asda: { regular: 2.15, loyalty: 1.65, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 2.20, loyalty: 1.60, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 2.45, loyalty: 1.85, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 2.20, loyalty: 1.60, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 2.25, loyalty: 1.75, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'muller-corner-6pk',
+    name: 'Müller Corner Fruit & Crunch Yogurts',
+    brand: 'Müller',
+    isBranded: true,
+    unit: '6 pack',
+    category: 'Dairy & Eggs',
+    emoji: '🥣',
+    searchQuery: 'muller corner 6 pack',
+    offQuery: 'muller corner yogurt',
+    prices: {
+      asda: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.65, loyalty: 2.50, loyaltyTag: 'Clubcard' },
+      tesco_express: null,
+      sainsburys: { regular: 3.65, loyalty: 2.50, loyaltyTag: 'Nectar' },
+      aldi: { regular: 2.99 },
+      lidl: { regular: 2.99, loyalty: 2.49, loyaltyTag: 'Lidl Plus' },
+      waitrose: { regular: 3.75 },
+    },
+  },
+  {
+    id: 'warburtons-800g',
+    name: 'Warburtons Toastie Thick Sliced Bread',
+    brand: 'Warburtons',
+    isBranded: true,
+    unit: '800g',
+    category: 'Bakery',
+    emoji: '🍞',
+    searchQuery: 'warburtons toastie 800g',
+    offQuery: 'warburtons toastie bread',
+    prices: {
+      asda: { regular: 1.45 },
+      tesco: { regular: 1.45, loyalty: 1.25, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 1.65, loyalty: 1.40, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 1.45, loyalty: 1.25, loyaltyTag: 'Nectar' },
+      aldi: { regular: 1.39 },
+      lidl: { regular: 1.39 },
+      waitrose: { regular: 1.50 },
+    },
+  },
+  {
+    id: 'hovis-soft-white-800g',
+    name: 'Hovis Soft White Medium Bread',
+    brand: 'Hovis',
+    isBranded: true,
+    unit: '800g',
+    category: 'Bakery',
+    emoji: '🥪',
+    searchQuery: 'hovis soft white medium 800g',
+    offQuery: 'hovis soft white bread',
+    prices: {
+      asda: { regular: 1.40 },
+      tesco: { regular: 1.40, loyalty: 1.20, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 1.60, loyalty: 1.35, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 1.40, loyalty: 1.20, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: { regular: 1.35 },
+      waitrose: { regular: 1.45 },
+    },
+  },
+  {
+    id: 'heinz-beans-4pk',
+    name: 'Heinz Baked Beanz',
+    brand: 'Heinz',
+    isBranded: true,
+    unit: '4 x 415g',
+    category: 'Pantry & Tins',
+    emoji: '🥫',
+    searchQuery: 'heinz baked beans 4 pack',
+    offQuery: 'heinz beanz baked beans',
+    prices: {
+      asda: { regular: 3.75, loyalty: 3.25, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 4.00, loyalty: 3.00, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 4.50, loyalty: 3.50, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 4.00, loyalty: 3.00, loyaltyTag: 'Nectar' },
+      aldi: { regular: 3.49 },
+      lidl: { regular: 3.49, loyalty: 2.99, loyaltyTag: 'Lidl Plus' },
+      waitrose: { regular: 4.00, loyalty: 3.25, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'heinz-ketchup-460g',
+    name: 'Heinz Tomato Ketchup',
+    brand: 'Heinz',
+    isBranded: true,
+    unit: '460g',
+    category: 'Pantry & Tins',
+    emoji: '🍅',
+    searchQuery: 'heinz tomato ketchup 460g',
+    offQuery: 'heinz tomato ketchup',
+    prices: {
+      asda: { regular: 3.40, loyalty: 2.75, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 3.95, loyalty: 3.15, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 3.50, loyalty: 2.85, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'hellmanns-mayo-400g',
+    name: "Hellmann's Real Mayonnaise",
+    brand: "Hellmann's",
+    isBranded: true,
+    unit: '400g',
+    category: 'Pantry & Tins',
+    emoji: '🫙',
+    searchQuery: 'hellmanns real mayonnaise 400g',
+    offQuery: 'hellmanns real mayonnaise',
+    prices: {
+      asda: { regular: 3.25, loyalty: 2.50, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.40, loyalty: 2.50, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 3.75, loyalty: 2.95, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 3.40, loyalty: 2.50, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 3.45, loyalty: 2.75, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'dolmio-sauce-500g',
+    name: 'Dolmio Bolognese Original Sauce',
+    brand: 'Dolmio',
+    isBranded: true,
+    unit: '500g',
+    category: 'Pantry & Tins',
+    emoji: '🍝',
+    searchQuery: 'dolmio bolognese sauce 500g',
+    offQuery: 'dolmio bolognese original',
+    prices: {
+      asda: { regular: 2.25, loyalty: 1.75, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 2.50, loyalty: 1.75, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 2.85, loyalty: 2.00, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 2.50, loyalty: 1.75, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 2.50, loyalty: 1.95, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'tilda-basmati-1kg',
+    name: 'Tilda Pure Basmati Rice',
+    brand: 'Tilda',
+    isBranded: true,
+    unit: '1kg',
+    category: 'Pantry & Tins',
+    emoji: '🍚',
+    searchQuery: 'tilda pure basmati rice 1kg',
+    offQuery: 'tilda pure basmati rice',
+    prices: {
+      asda: { regular: 3.75, loyalty: 3.00, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 4.00, loyalty: 3.00, loyaltyTag: 'Clubcard' },
+      tesco_express: null,
+      sainsburys: { regular: 4.00, loyalty: 3.00, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 4.10, loyalty: 3.25, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'nutella-350g',
+    name: 'Nutella Hazelnut Chocolate Spread',
+    brand: 'Nutella',
+    isBranded: true,
+    unit: '350g',
+    category: 'Pantry & Tins',
+    emoji: '🍫',
+    searchQuery: 'nutella 350g',
+    offQuery: 'nutella ferrero',
+    prices: {
+      asda: { regular: 3.25 },
+      tesco: { regular: 3.40, loyalty: 2.90, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 3.85, loyalty: 3.30, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 3.40, loyalty: 2.90, loyaltyTag: 'Nectar' },
+      aldi: { regular: 3.15 },
+      lidl: { regular: 3.15 },
+      waitrose: { regular: 3.50 },
+    },
+  },
+  {
+    id: 'marmite-250g',
+    name: 'Marmite Yeast Extract',
+    brand: 'Marmite',
+    isBranded: true,
+    unit: '250g',
+    category: 'Pantry & Tins',
+    emoji: '🫙',
+    searchQuery: 'marmite 250g',
+    offQuery: 'marmite yeast extract',
+    prices: {
+      asda: { regular: 3.50, loyalty: 3.00, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.65, loyalty: 3.00, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 4.10 },
+      sainsburys: { regular: 3.65, loyalty: 3.00, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 3.70 },
+    },
+  },
+  {
+    id: 'weetabix-24pk',
+    name: 'Weetabix Original Cereal',
+    brand: 'Weetabix',
+    isBranded: true,
+    unit: '24 pack',
+    category: 'Breakfast & Snacks',
+    emoji: '🥣',
+    searchQuery: 'weetabix 24 pack',
+    offQuery: 'weetabix original',
+    prices: {
+      asda: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.60, loyalty: 2.75, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 4.10, loyalty: 3.15, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 3.60, loyalty: 2.75, loyaltyTag: 'Nectar' },
+      aldi: { regular: 3.19 },
+      lidl: { regular: 3.19, loyalty: 2.75, loyaltyTag: 'Lidl Plus' },
+      waitrose: { regular: 3.65, loyalty: 2.95, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'kelloggs-crunchy-nut-500g',
+    name: "Kellogg's Crunchy Nut Corn Flakes",
+    brand: "Kellogg's",
+    isBranded: true,
+    unit: '500g',
+    category: 'Breakfast & Snacks',
+    emoji: '🥣',
+    searchQuery: 'kelloggs crunchy nut 500g',
+    offQuery: 'kelloggs crunchy nut corn flakes',
+    prices: {
+      asda: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.75, loyalty: 2.75, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 4.25, loyalty: 3.25, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 3.75, loyalty: 2.75, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 3.80, loyalty: 2.95, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'walkers-6pk',
+    name: 'Walkers Ready Salted Crisps',
+    brand: 'Walkers',
+    isBranded: true,
+    unit: '6 x 25g',
+    category: 'Breakfast & Snacks',
+    emoji: '🥔',
+    searchQuery: 'walkers crisps 6 pack',
+    offQuery: 'walkers ready salted crisps',
+    prices: {
+      asda: { regular: 2.00, loyalty: 1.65, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 2.15, loyalty: 1.50, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 2.50, loyalty: 1.85, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 2.15, loyalty: 1.50, loyaltyTag: 'Nectar' },
+      aldi: { regular: 1.85 },
+      lidl: { regular: 1.85, loyalty: 1.55, loyaltyTag: 'Lidl Plus' },
+      waitrose: { regular: 2.15 },
+    },
+  },
+  {
+    id: 'pringles-original-185g',
+    name: 'Pringles Original Crisps',
+    brand: 'Pringles',
+    isBranded: true,
+    unit: '185g',
+    category: 'Breakfast & Snacks',
+    emoji: '🥔',
+    searchQuery: 'pringles original 185g',
+    offQuery: 'pringles original',
+    prices: {
+      asda: { regular: 2.25, loyalty: 1.75, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 2.50, loyalty: 1.65, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 2.75, loyalty: 1.95, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 2.50, loyalty: 1.65, loyaltyTag: 'Nectar' },
+      aldi: { regular: 1.99 },
+      lidl: { regular: 1.99, loyalty: 1.69, loyaltyTag: 'Lidl Plus' },
+      waitrose: { regular: 2.50, loyalty: 1.85, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'cadbury-dairy-milk-180g',
+    name: 'Cadbury Dairy Milk Chocolate Bar',
+    brand: 'Cadbury',
+    isBranded: true,
+    unit: '180g',
+    category: 'Breakfast & Snacks',
+    emoji: '🍫',
+    searchQuery: 'cadbury dairy milk 180g',
+    offQuery: 'cadbury dairy milk',
+    prices: {
+      asda: { regular: 2.50, loyalty: 1.95, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 2.65, loyalty: 1.85, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 2.95, loyalty: 2.25, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 2.65, loyalty: 1.85, loyaltyTag: 'Nectar' },
+      aldi: { regular: 2.19 },
+      lidl: { regular: 2.19 },
+      waitrose: { regular: 2.70, loyalty: 2.00, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'mcvities-digestives-360g',
+    name: "McVitie's Milk Chocolate Digestives",
+    brand: "McVitie's",
+    isBranded: true,
+    unit: '360g',
+    category: 'Breakfast & Snacks',
+    emoji: '🍪',
+    searchQuery: 'mcvities milk chocolate digestives 360g',
+    offQuery: 'mcvities chocolate digestives',
+    prices: {
+      asda: { regular: 2.00, loyalty: 1.50, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 2.15, loyalty: 1.50, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 2.45, loyalty: 1.85, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 2.15, loyalty: 1.50, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: { regular: 1.89 },
+      waitrose: { regular: 2.20, loyalty: 1.65, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'lindt-chocolate-100g',
+    name: 'Lindt Excellence 70% Dark Chocolate',
+    brand: 'Lindt',
+    isBranded: true,
+    unit: '100g',
+    category: 'Breakfast & Snacks',
+    emoji: '🍫',
+    searchQuery: 'lindt 70 dark chocolate 100g',
+    offQuery: 'lindt excellence 70 cocoa',
+    prices: {
+      asda: { regular: 2.65, loyalty: 2.00, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 2.75, loyalty: 2.00, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 3.10, loyalty: 2.35, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 2.75, loyalty: 2.00, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 2.75, loyalty: 2.10, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'yorkshire-tea-80',
+    name: 'Yorkshire Tea Bags',
+    brand: 'Yorkshire Tea',
+    isBranded: true,
+    unit: '80 pack',
+    category: 'Drinks',
+    emoji: '🫖',
+    searchQuery: 'yorkshire tea 80 bags',
+    offQuery: 'yorkshire tea',
+    prices: {
+      asda: { regular: 3.40, loyalty: 2.85, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 3.95, loyalty: 3.15, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Nectar' },
+      aldi: { regular: 3.19 },
+      lidl: { regular: 3.19, loyalty: 2.79, loyaltyTag: 'Lidl Plus' },
+      waitrose: { regular: 3.55, loyalty: 2.95, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'nescafe-gold-200g',
+    name: 'Nescafe Gold Blend Instant Coffee',
+    brand: 'Nescafe',
+    isBranded: true,
+    unit: '200g',
+    category: 'Drinks',
+    emoji: '☕',
+    searchQuery: 'nescafe gold blend 200g',
+    offQuery: 'nescafe gold blend',
+    prices: {
+      asda: { regular: 7.50, loyalty: 5.50, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 8.10, loyalty: 5.50, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 8.75, loyalty: 6.25, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 8.10, loyalty: 5.50, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 8.20, loyalty: 6.00, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'tropicana-orange-900ml',
+    name: 'Tropicana Smooth Orange Juice',
+    brand: 'Tropicana',
+    isBranded: true,
+    unit: '900ml',
+    category: 'Drinks',
+    emoji: '🍊',
+    searchQuery: 'tropicana smooth orange juice 900ml',
+    offQuery: 'tropicana smooth orange juice',
+    prices: {
+      asda: { regular: 3.25, loyalty: 2.50, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.50, loyalty: 2.50, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 3.95, loyalty: 2.95, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 3.50, loyalty: 2.50, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 3.50, loyalty: 2.65, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'innocent-smoothie-750ml',
+    name: 'Innocent Strawberries & Bananas Smoothie',
+    brand: 'Innocent',
+    isBranded: true,
+    unit: '750ml',
+    category: 'Drinks',
+    emoji: '🍓',
+    searchQuery: 'innocent strawberries bananas smoothie 750ml',
+    offQuery: 'innocent strawberries bananas smoothie',
+    prices: {
+      asda: { regular: 3.75, loyalty: 3.00, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 4.00, loyalty: 3.00, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 4.35, loyalty: 3.35, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 4.00, loyalty: 3.00, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 4.00, loyalty: 3.15, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'coca-cola-8pk',
+    name: 'Coca-Cola Zero Sugar Cans',
+    brand: 'Coca-Cola',
+    isBranded: true,
+    unit: '8 x 330ml',
+    category: 'Drinks',
+    emoji: '🥤',
+    searchQuery: 'coca cola zero 8 pack cans',
+    offQuery: 'coca cola zero sugar',
+    prices: {
+      asda: { regular: 4.75, loyalty: 4.00, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 5.00, loyalty: 3.75, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 5.75, loyalty: 4.50, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 5.00, loyalty: 3.75, loyaltyTag: 'Nectar' },
+      aldi: { regular: 4.49 },
+      lidl: { regular: 4.49, loyalty: 3.99, loyaltyTag: 'Lidl Plus' },
+      waitrose: { regular: 5.25, loyalty: 4.25, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'pepsi-max-8pk',
+    name: 'Pepsi Max Cans',
+    brand: 'Pepsi',
+    isBranded: true,
+    unit: '8 x 330ml',
+    category: 'Drinks',
+    emoji: '🥤',
+    searchQuery: 'pepsi max 8 pack cans',
+    offQuery: 'pepsi max',
+    prices: {
+      asda: { regular: 4.25, loyalty: 3.50, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 4.50, loyalty: 3.50, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 5.15, loyalty: 4.00, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 4.50, loyalty: 3.50, loyaltyTag: 'Nectar' },
+      aldi: { regular: 3.99 },
+      lidl: { regular: 3.99 },
+      waitrose: { regular: 4.65, loyalty: 3.75, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'mccain-chips-1kg',
+    name: 'McCain Home Chips Straight Cut',
+    brand: 'McCain',
+    isBranded: true,
+    unit: '1kg',
+    category: 'Frozen',
+    emoji: '🍟',
+    searchQuery: 'mccain home chips 1kg',
+    offQuery: 'mccain home chips',
+    prices: {
+      asda: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.70, loyalty: 2.75, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 4.10, loyalty: 3.25, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 3.70, loyalty: 2.75, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 3.80, loyalty: 3.00, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'birds-eye-fish-fingers-10pk',
+    name: 'Birds Eye 10 Cod Fish Fingers',
+    brand: 'Birds Eye',
+    isBranded: true,
+    unit: '10 pack (280g)',
+    category: 'Frozen',
+    emoji: '🐟',
+    searchQuery: 'birds eye 10 cod fish fingers',
+    offQuery: 'birds eye cod fish fingers',
+    prices: {
+      asda: { regular: 3.25, loyalty: 2.50, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.50, loyalty: 2.50, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 3.95, loyalty: 2.95, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 3.50, loyalty: 2.50, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 3.60, loyalty: 2.75, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'ben-jerrys-465ml',
+    name: "Ben & Jerry's Cookie Dough Ice Cream",
+    brand: "Ben & Jerry's",
+    isBranded: true,
+    unit: '465ml',
+    category: 'Frozen',
+    emoji: '🍨',
+    searchQuery: 'ben and jerrys cookie dough 465ml',
+    offQuery: 'ben jerrys cookie dough',
+    prices: {
+      asda: { regular: 5.25, loyalty: 3.75, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 5.50, loyalty: 3.75, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 5.95, loyalty: 4.25, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 5.50, loyalty: 3.75, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 5.65, loyalty: 4.00, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'toilet-roll-9pk',
+    name: 'Andrex Classic Clean Toilet Tissue',
+    brand: 'Andrex',
+    isBranded: true,
+    unit: '9 rolls',
+    category: 'Household',
+    emoji: '🧻',
+    searchQuery: 'andrex toilet roll 9 pack',
+    offQuery: 'andrex classic clean',
+    prices: {
+      asda: { regular: 6.25, loyalty: 5.00, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 6.50, loyalty: 5.00, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 7.25, loyalty: 5.75, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 6.50, loyalty: 5.00, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: { regular: 5.49, loyalty: 4.75, loyaltyTag: 'Lidl Plus' },
+      waitrose: { regular: 6.75, loyalty: 5.25, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'laundry-pods-30',
+    name: 'Ariel All-in-1 Laundry Pods',
+    brand: 'Ariel',
+    isBranded: true,
+    unit: '30 washes',
+    category: 'Household',
+    emoji: '🧺',
+    searchQuery: 'ariel all in 1 pods 30',
+    offQuery: 'ariel all in 1 pods',
+    prices: {
+      asda: { regular: 8.50, loyalty: 6.50, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 9.00, loyalty: 6.00, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 9.75, loyalty: 7.00, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 9.00, loyalty: 6.00, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 9.25, loyalty: 6.75, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'fairy-liquid-900ml',
+    name: 'Fairy Original Washing Up Liquid',
+    brand: 'Fairy',
+    isBranded: true,
+    unit: '900ml',
+    category: 'Household',
+    emoji: '🫧',
+    searchQuery: 'fairy washing up liquid 900ml',
+    offQuery: 'fairy washing up liquid',
+    prices: {
+      asda: { regular: 3.00, loyalty: 2.25, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.25, loyalty: 2.25, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 3.65, loyalty: 2.75, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 3.25, loyalty: 2.25, loyaltyTag: 'Nectar' },
+      aldi: { regular: 2.79 },
+      lidl: { regular: 2.79, loyalty: 2.29, loyaltyTag: 'Lidl Plus' },
+      waitrose: { regular: 3.25, loyalty: 2.50, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'kitchen-roll-4pk',
+    name: 'Plenty Kitchen Towel',
+    brand: 'Plenty',
+    isBranded: true,
+    unit: '4 rolls',
+    category: 'Household',
+    emoji: '🧻',
+    searchQuery: 'plenty kitchen roll 4 pack',
+    offQuery: 'plenty kitchen roll',
+    prices: {
+      asda: { regular: 4.50, loyalty: 3.50, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 4.75, loyalty: 3.50, loyaltyTag: 'Clubcard' },
+      tesco_express: null,
+      sainsburys: { regular: 4.75, loyalty: 3.50, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 4.85, loyalty: 3.75, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'dishwasher-tabs-40',
+    name: 'Finish Quantum Dishwasher Tablets',
+    brand: 'Finish',
+    isBranded: true,
+    unit: '40 pack',
+    category: 'Household',
+    emoji: '🍽️',
+    searchQuery: 'finish quantum dishwasher tablets 40',
+    offQuery: 'finish quantum dishwasher',
+    prices: {
+      asda: { regular: 9.00, loyalty: 6.50, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 9.50, loyalty: 6.00, loyaltyTag: 'Clubcard' },
+      tesco_express: null,
+      sainsburys: { regular: 9.50, loyalty: 6.00, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 9.75, loyalty: 7.00, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'shower-gel-500ml',
+    name: 'Dove Deeply Nourishing Body Wash',
+    brand: 'Dove',
+    isBranded: true,
+    unit: '450ml',
+    category: 'Household',
+    emoji: '🧴',
+    searchQuery: 'dove body wash 450ml',
+    offQuery: 'dove deeply nourishing body wash',
+    prices: {
+      asda: { regular: 3.25, loyalty: 2.50, loyaltyTag: 'Asda Rewards' },
+      tesco: { regular: 3.50, loyalty: 2.25, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 3.95, loyalty: 2.75, loyaltyTag: 'Clubcard' },
+      sainsburys: { regular: 3.50, loyalty: 2.25, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 3.60, loyalty: 2.50, loyaltyTag: 'myWaitrose' },
+    },
+  },
+
+  // ═══════════════════════════════════════════════════════════
+  // SINGLE-STORE EXCLUSIVES (shows clearly "Not available" at other 6 stores)
+  // ═══════════════════════════════════════════════════════════
+  {
+    id: 'aldi-norpak-500g',
+    name: 'Aldi Norpak Spreadable Butter',
+    brand: 'Aldi Exclusive',
+    isBranded: true,
+    isExclusive: true,
+    unit: '500g',
+    category: 'Dairy & Eggs',
+    emoji: '🧈',
+    searchQuery: 'norpak spreadable 500g',
+    offQuery: 'aldi norpak spreadable',
+    prices: {
+      asda: null,
+      tesco: null,
+      tesco_express: null,
+      sainsburys: null,
+      aldi: { regular: 2.19 },
+      lidl: null,
+      waitrose: null,
+    },
+  },
+  {
+    id: 'lidl-pastel-de-nata',
+    name: 'Lidl Bakery Pastel de Nata Custard Tart',
+    brand: 'Lidl Bakery',
+    isBranded: true,
+    isExclusive: true,
+    unit: '1 tart',
+    category: 'Bakery',
+    emoji: '🥧',
+    searchQuery: 'lidl pastel de nata',
+    offQuery: 'lidl pastel de nata',
+    prices: {
+      asda: null,
+      tesco: null,
+      tesco_express: null,
+      sainsburys: null,
+      aldi: null,
+      lidl: { regular: 0.69, loyalty: 0.55, loyaltyTag: 'Lidl Plus' },
+      waitrose: null,
+    },
+  },
+  {
+    id: 'tesco-finest-lasagne',
+    name: 'Tesco Finest Beef Lasagne',
+    brand: 'Tesco Finest',
+    isBranded: true,
+    isExclusive: true,
+    unit: '400g',
+    category: 'Meat & Fish',
+    emoji: '🍝',
+    searchQuery: 'tesco finest beef lasagne 400g',
+    offQuery: 'tesco finest beef lasagne',
+    prices: {
+      asda: null,
+      tesco: { regular: 4.50, loyalty: 3.75, loyaltyTag: 'Clubcard' },
+      tesco_express: { regular: 4.85, loyalty: 4.00, loyaltyTag: 'Clubcard' },
+      sainsburys: null,
+      aldi: null,
+      lidl: null,
+      waitrose: null,
+    },
+  },
+  {
+    id: 'waitrose-duchy-milk',
+    name: 'Waitrose Duchy Organic Semi-Skimmed Milk',
+    brand: 'Waitrose Duchy Organic',
+    isBranded: true,
+    isExclusive: true,
+    unit: '2 Pints (1.13L)',
+    category: 'Dairy & Eggs',
+    emoji: '🥛',
+    searchQuery: 'waitrose duchy organic semi skimmed milk',
+    offQuery: 'waitrose duchy organic milk',
+    prices: {
+      asda: null,
+      tesco: null,
+      tesco_express: null,
+      sainsburys: null,
+      aldi: null,
+      lidl: null,
+      waitrose: { regular: 1.75, loyalty: 1.50, loyaltyTag: 'myWaitrose' },
+    },
+  },
+  {
+    id: 'sainsburys-ttd-sausages',
+    name: "Sainsbury's Taste the Difference Pork Sausages",
+    brand: 'Taste the Difference',
+    isBranded: true,
+    isExclusive: true,
+    unit: '400g (6 pack)',
+    category: 'Meat & Fish',
+    emoji: '🌭',
+    searchQuery: 'sainsburys taste the difference pork sausages',
+    offQuery: 'sainsburys taste the difference sausages',
+    prices: {
+      asda: null,
+      tesco: null,
+      tesco_express: null,
+      sainsburys: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Nectar' },
+      aldi: null,
+      lidl: null,
+      waitrose: null,
+    },
+  },
+  {
+    id: 'asda-extra-special-pizza',
+    name: 'Asda Extra Special Stonebaked Pepperoni Pizza',
+    brand: 'Asda Extra Special',
+    isBranded: true,
+    isExclusive: true,
+    unit: '460g',
+    category: 'Frozen',
+    emoji: '🍕',
+    searchQuery: 'asda extra special pepperoni pizza',
+    offQuery: 'asda extra special pizza',
+    prices: {
+      asda: { regular: 4.25, loyalty: 3.50, loyaltyTag: 'Asda Rewards' },
+      tesco: null,
+      tesco_express: null,
+      sainsburys: null,
+      aldi: null,
+      lidl: null,
+      waitrose: null,
+    },
+  },
+
+  // ═══════════════════════════════════════════════════════════
+  // OWN-BRAND EVERYDAY STAPLES (available across all 7 stores)
+  // ═══════════════════════════════════════════════════════════
   {
     id: 'milk-4pt',
     name: 'Semi-Skimmed Milk 4 Pints',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '2.27L',
     category: 'Dairy & Eggs',
     emoji: '🥛',
@@ -112,6 +950,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'eggs-12',
     name: 'Free Range Medium Eggs',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '12 pack',
     category: 'Dairy & Eggs',
     emoji: '🥚',
@@ -129,6 +969,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'butter-250g',
     name: 'Salted Block Butter',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '250g',
     category: 'Dairy & Eggs',
     emoji: '🧈',
@@ -146,6 +988,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'cheddar-400g',
     name: 'Mature Cheddar Cheese',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '400g',
     category: 'Dairy & Eggs',
     emoji: '🧀',
@@ -163,6 +1007,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'greek-yogurt-500g',
     name: 'Greek Style Natural Yogurt',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '500g',
     category: 'Dairy & Eggs',
     emoji: '🥣',
@@ -178,27 +1024,10 @@ const BASELINE_PRODUCTS = [
     },
   },
   {
-    id: 'oat-milk-1l',
-    name: 'Barista Oat Drink (Oatly / Own)',
-    unit: '1L',
-    category: 'Dairy & Eggs',
-    emoji: '🌾',
-    searchQuery: 'barista oat milk 1l',
-    prices: {
-      asda: { regular: 2.10, loyalty: 1.75, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 2.20, loyalty: 1.65, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 2.45, loyalty: 1.85, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 2.20, loyalty: 1.65, loyaltyTag: 'Nectar' },
-      aldi: { regular: 1.15 },
-      lidl: { regular: 1.15 },
-      waitrose: { regular: 2.25, loyalty: 1.80, loyaltyTag: 'myWaitrose' },
-    },
-  },
-
-  // ── FRESH PRODUCE ──
-  {
     id: 'bananas-5pk',
     name: 'Fairtrade Bananas',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '5 pack',
     category: 'Fresh Produce',
     emoji: '🍌',
@@ -216,6 +1045,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'apples-6pk',
     name: 'Gala Apples',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '6 pack',
     category: 'Fresh Produce',
     emoji: '🍎',
@@ -233,6 +1064,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'potatoes-2kg',
     name: 'White Potatoes',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '2kg',
     category: 'Fresh Produce',
     emoji: '🥔',
@@ -250,6 +1083,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'broccoli-350g',
     name: 'Fresh Broccoli',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '350g',
     category: 'Fresh Produce',
     emoji: '🥦',
@@ -267,6 +1102,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'carrots-1kg',
     name: 'Carrots',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '1kg',
     category: 'Fresh Produce',
     emoji: '🥕',
@@ -284,6 +1121,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'tomatoes-6pk',
     name: 'Salad Tomatoes',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '6 pack',
     category: 'Fresh Produce',
     emoji: '🍅',
@@ -299,25 +1138,10 @@ const BASELINE_PRODUCTS = [
     },
   },
   {
-    id: 'onions-1kg',
-    name: 'Brown Onions',
-    unit: '1kg',
-    category: 'Fresh Produce',
-    emoji: '🧅',
-    searchQuery: 'brown onions 1kg',
-    prices: {
-      asda: { regular: 0.95 },
-      tesco: { regular: 0.99 },
-      tesco_express: { regular: 1.20 },
-      sainsburys: { regular: 0.99 },
-      aldi: { regular: 0.89 },
-      lidl: { regular: 0.89 },
-      waitrose: { regular: 1.25 },
-    },
-  },
-  {
     id: 'avocados-2pk',
     name: 'Ripe & Ready Avocados',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '2 pack',
     category: 'Fresh Produce',
     emoji: '🥑',
@@ -332,11 +1156,11 @@ const BASELINE_PRODUCTS = [
       waitrose: { regular: 2.10, loyalty: 1.75, loyaltyTag: 'myWaitrose' },
     },
   },
-
-  // ── MEAT & FISH ──
   {
     id: 'chicken-breast-650g',
     name: 'British Chicken Breast Fillets',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '650g',
     category: 'Meat & Fish',
     emoji: '🍗',
@@ -354,6 +1178,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'beef-mince-500g',
     name: 'Lean Beef Mince 5% Fat',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '500g',
     category: 'Meat & Fish',
     emoji: '🥩',
@@ -371,6 +1197,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'salmon-fillets-240g',
     name: 'Scottish Salmon Fillets',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '240g (2 pack)',
     category: 'Meat & Fish',
     emoji: '🐟',
@@ -388,6 +1216,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'bacon-300g',
     name: 'Smoked Back Bacon Rashers',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '300g',
     category: 'Meat & Fish',
     emoji: '🥓',
@@ -403,27 +1233,10 @@ const BASELINE_PRODUCTS = [
     },
   },
   {
-    id: 'pork-sausages-8pk',
-    name: 'British Pork Sausages',
-    unit: '454g (8 pack)',
-    category: 'Meat & Fish',
-    emoji: '🌭',
-    searchQuery: 'pork sausages 8 pack',
-    prices: {
-      asda: { regular: 2.15 },
-      tesco: { regular: 2.30, loyalty: 1.95, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 2.60, loyalty: 2.20, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 2.25 },
-      aldi: { regular: 1.89 },
-      lidl: { regular: 1.89 },
-      waitrose: { regular: 3.00 },
-    },
-  },
-
-  // ── BAKERY ──
-  {
     id: 'bread-800g',
     name: 'Thick Sliced White / Wholemeal Bread',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '800g',
     category: 'Bakery',
     emoji: '🍞',
@@ -439,25 +1252,10 @@ const BASELINE_PRODUCTS = [
     },
   },
   {
-    id: 'warburtons-800g',
-    name: 'Warburtons Toastie Sliced Bread',
-    unit: '800g',
-    category: 'Bakery',
-    emoji: '🥪',
-    searchQuery: 'warburtons toastie 800g',
-    prices: {
-      asda: { regular: 1.45 },
-      tesco: { regular: 1.45, loyalty: 1.25, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 1.65, loyalty: 1.40, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 1.45, loyalty: 1.25, loyaltyTag: 'Nectar' },
-      aldi: { regular: 1.39 },
-      lidl: { regular: 1.39 },
-      waitrose: { regular: 1.50 },
-    },
-  },
-  {
     id: 'wraps-8pk',
     name: 'Plain Tortilla Wraps',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '8 pack',
     category: 'Bakery',
     emoji: '🌯',
@@ -473,27 +1271,10 @@ const BASELINE_PRODUCTS = [
     },
   },
   {
-    id: 'croissants-4pk',
-    name: 'All Butter Croissants',
-    unit: '4 pack',
-    category: 'Bakery',
-    emoji: '🥐',
-    searchQuery: 'all butter croissants 4 pack',
-    prices: {
-      asda: { regular: 1.75 },
-      tesco: { regular: 1.85, loyalty: 1.50, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 2.15, loyalty: 1.80, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 1.85 },
-      aldi: { regular: 1.49 },
-      lidl: { regular: 1.49, loyalty: 1.25, loyaltyTag: 'Lidl Plus' },
-      waitrose: { regular: 2.35 },
-    },
-  },
-
-  // ── PANTRY & TINS ──
-  {
     id: 'penne-pasta-500g',
     name: 'Penne Pasta',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '500g',
     category: 'Pantry & Tins',
     emoji: '🍝',
@@ -509,42 +1290,10 @@ const BASELINE_PRODUCTS = [
     },
   },
   {
-    id: 'basmati-rice-1kg',
-    name: 'Basmati Rice',
-    unit: '1kg',
-    category: 'Pantry & Tins',
-    emoji: '🍚',
-    searchQuery: 'basmati rice 1kg',
-    prices: {
-      asda: { regular: 1.75 },
-      tesco: { regular: 1.80, loyalty: 1.55, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 2.15 },
-      sainsburys: { regular: 1.80 },
-      aldi: { regular: 1.59 },
-      lidl: { regular: 1.59 },
-      waitrose: { regular: 2.30 },
-    },
-  },
-  {
-    id: 'heinz-beans-4pk',
-    name: 'Heinz Baked Beanz',
-    unit: '4 x 415g',
-    category: 'Pantry & Tins',
-    emoji: '🥫',
-    searchQuery: 'heinz baked beans 4 pack',
-    prices: {
-      asda: { regular: 3.75, loyalty: 3.25, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 4.00, loyalty: 3.00, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 4.50, loyalty: 3.50, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 4.00, loyalty: 3.00, loyaltyTag: 'Nectar' },
-      aldi: { regular: 3.49 },
-      lidl: { regular: 3.49, loyalty: 2.99, loyaltyTag: 'Lidl Plus' },
-      waitrose: { regular: 4.00, loyalty: 3.25, loyaltyTag: 'myWaitrose' },
-    },
-  },
-  {
     id: 'chopped-tomatoes-400g',
     name: 'Chopped Tomatoes',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '400g',
     category: 'Pantry & Tins',
     emoji: '🥫',
@@ -562,6 +1311,8 @@ const BASELINE_PRODUCTS = [
   {
     id: 'olive-oil-500ml',
     name: 'Extra Virgin Olive Oil',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '500ml',
     category: 'Pantry & Tins',
     emoji: '🫒',
@@ -577,61 +1328,10 @@ const BASELINE_PRODUCTS = [
     },
   },
   {
-    id: 'dolmio-sauce-500g',
-    name: 'Dolmio Bolognese Original Sauce',
-    unit: '500g',
-    category: 'Pantry & Tins',
-    emoji: '🍝',
-    searchQuery: 'dolmio bolognese sauce 500g',
-    prices: {
-      asda: { regular: 2.25, loyalty: 1.75, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 2.50, loyalty: 1.75, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 2.85, loyalty: 2.00, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 2.50, loyalty: 1.75, loyaltyTag: 'Nectar' },
-      aldi: { regular: 1.99 },
-      lidl: { regular: 1.99 },
-      waitrose: { regular: 2.50, loyalty: 1.95, loyaltyTag: 'myWaitrose' },
-    },
-  },
-  {
-    id: 'peanut-butter-340g',
-    name: 'Crunchy Peanut Butter',
-    unit: '340g',
-    category: 'Pantry & Tins',
-    emoji: '🥜',
-    searchQuery: 'crunchy peanut butter 340g',
-    prices: {
-      asda: { regular: 1.45 },
-      tesco: { regular: 1.50 },
-      tesco_express: { regular: 1.80 },
-      sainsburys: { regular: 1.50 },
-      aldi: { regular: 1.29 },
-      lidl: { regular: 1.29 },
-      waitrose: { regular: 2.10 },
-    },
-  },
-
-  // ── BREAKFAST & SNACKS ──
-  {
-    id: 'weetabix-24pk',
-    name: 'Weetabix Original Cereal',
-    unit: '24 pack',
-    category: 'Breakfast & Snacks',
-    emoji: '🥣',
-    searchQuery: 'weetabix 24 pack',
-    prices: {
-      asda: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 3.60, loyalty: 2.75, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 4.10, loyalty: 3.15, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 3.60, loyalty: 2.75, loyaltyTag: 'Nectar' },
-      aldi: { regular: 1.99 },
-      lidl: { regular: 1.99 },
-      waitrose: { regular: 3.65, loyalty: 2.95, loyaltyTag: 'myWaitrose' },
-    },
-  },
-  {
     id: 'porridge-oats-1kg',
     name: 'Rolled Porridge Oats',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '1kg',
     category: 'Breakfast & Snacks',
     emoji: '🌾',
@@ -647,114 +1347,10 @@ const BASELINE_PRODUCTS = [
     },
   },
   {
-    id: 'walkers-6pk',
-    name: 'Walkers Ready Salted Crisps',
-    unit: '6 x 25g',
-    category: 'Breakfast & Snacks',
-    emoji: '🥔',
-    searchQuery: 'walkers crisps 6 pack',
-    prices: {
-      asda: { regular: 2.00, loyalty: 1.65, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 2.15, loyalty: 1.50, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 2.50, loyalty: 1.85, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 2.15, loyalty: 1.50, loyaltyTag: 'Nectar' },
-      aldi: { regular: 1.85 },
-      lidl: { regular: 1.85, loyalty: 1.55, loyaltyTag: 'Lidl Plus' },
-      waitrose: { regular: 2.15 },
-    },
-  },
-  {
-    id: 'lindt-chocolate-100g',
-    name: 'Lindt Excellence 70% Dark Chocolate',
-    unit: '100g',
-    category: 'Breakfast & Snacks',
-    emoji: '🍫',
-    searchQuery: 'lindt 70 dark chocolate 100g',
-    prices: {
-      asda: { regular: 2.65, loyalty: 2.00, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 2.75, loyalty: 2.00, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 3.10, loyalty: 2.35, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 2.75, loyalty: 2.00, loyaltyTag: 'Nectar' },
-      aldi: { regular: 1.59 },
-      lidl: { regular: 1.59 },
-      waitrose: { regular: 2.75, loyalty: 2.10, loyaltyTag: 'myWaitrose' },
-    },
-  },
-
-  // ── DRINKS ──
-  {
-    id: 'yorkshire-tea-80',
-    name: 'Yorkshire Tea Bags',
-    unit: '80 pack',
-    category: 'Drinks',
-    emoji: '🫖',
-    searchQuery: 'yorkshire tea 80 bags',
-    prices: {
-      asda: { regular: 3.40, loyalty: 2.85, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 3.95, loyalty: 3.15, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Nectar' },
-      aldi: { regular: 3.19 },
-      lidl: { regular: 3.19, loyalty: 2.79, loyaltyTag: 'Lidl Plus' },
-      waitrose: { regular: 3.55, loyalty: 2.95, loyaltyTag: 'myWaitrose' },
-    },
-  },
-  {
-    id: 'nescafe-gold-200g',
-    name: 'Nescafe Gold Blend Instant Coffee',
-    unit: '200g',
-    category: 'Drinks',
-    emoji: '☕',
-    searchQuery: 'nescafe gold blend 200g',
-    prices: {
-      asda: { regular: 7.50, loyalty: 5.50, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 8.10, loyalty: 5.50, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 8.75, loyalty: 6.25, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 8.10, loyalty: 5.50, loyaltyTag: 'Nectar' },
-      aldi: { regular: 4.99 },
-      lidl: { regular: 4.99 },
-      waitrose: { regular: 8.20, loyalty: 6.00, loyaltyTag: 'myWaitrose' },
-    },
-  },
-  {
-    id: 'orange-juice-1l',
-    name: 'Smooth Pure Orange Juice',
-    unit: '1L',
-    category: 'Drinks',
-    emoji: '🍊',
-    searchQuery: 'smooth orange juice 1l',
-    prices: {
-      asda: { regular: 1.55 },
-      tesco: { regular: 1.60, loyalty: 1.35, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 1.95, loyalty: 1.65, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 1.60 },
-      aldi: { regular: 1.39 },
-      lidl: { regular: 1.39 },
-      waitrose: { regular: 2.00 },
-    },
-  },
-  {
-    id: 'coca-cola-8pk',
-    name: 'Coca-Cola Zero Sugar Cans',
-    unit: '8 x 330ml',
-    category: 'Drinks',
-    emoji: '🥤',
-    searchQuery: 'coca cola zero 8 pack cans',
-    prices: {
-      asda: { regular: 4.75, loyalty: 4.00, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 5.00, loyalty: 3.75, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 5.75, loyalty: 4.50, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 5.00, loyalty: 3.75, loyaltyTag: 'Nectar' },
-      aldi: { regular: 4.49 },
-      lidl: { regular: 4.49, loyalty: 3.99, loyaltyTag: 'Lidl Plus' },
-      waitrose: { regular: 5.25, loyalty: 4.25, loyaltyTag: 'myWaitrose' },
-    },
-  },
-
-  // ── FROZEN ──
-  {
     id: 'frozen-peas-900g',
     name: 'Garden Peas (Frozen)',
+    brand: 'Own Brand',
+    isBranded: false,
     unit: '900g',
     category: 'Frozen',
     emoji: '🫛',
@@ -769,172 +1365,51 @@ const BASELINE_PRODUCTS = [
       waitrose: { regular: 1.60 },
     },
   },
-  {
-    id: 'oven-chips-1kg',
-    name: 'McCain Home Chips Straight Cut',
-    unit: '1kg',
-    category: 'Frozen',
-    emoji: '🍟',
-    searchQuery: 'mccain home chips 1kg',
-    prices: {
-      asda: { regular: 3.50, loyalty: 2.75, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 3.70, loyalty: 2.75, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 4.10, loyalty: 3.25, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 3.70, loyalty: 2.75, loyaltyTag: 'Nectar' },
-      aldi: { regular: 2.29 },
-      lidl: { regular: 2.29 },
-      waitrose: { regular: 3.80, loyalty: 3.00, loyaltyTag: 'myWaitrose' },
-    },
-  },
-  {
-    id: 'pizza-margherita',
-    name: 'Stonebaked Margherita Pizza',
-    unit: '340g',
-    category: 'Frozen',
-    emoji: '🍕',
-    searchQuery: 'stonebaked margherita pizza',
-    prices: {
-      asda: { regular: 2.25 },
-      tesco: { regular: 2.50, loyalty: 2.00, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 2.95, loyalty: 2.35, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 2.50, loyalty: 2.00, loyaltyTag: 'Nectar' },
-      aldi: { regular: 1.99 },
-      lidl: { regular: 1.99, loyalty: 1.69, loyaltyTag: 'Lidl Plus' },
-      waitrose: { regular: 3.25 },
-    },
-  },
-  {
-    id: 'ben-jerrys-465ml',
-    name: "Ben & Jerry's Cookie Dough Ice Cream",
-    unit: '465ml',
-    category: 'Frozen',
-    emoji: '🍨',
-    searchQuery: 'ben and jerrys cookie dough 465ml',
-    prices: {
-      asda: { regular: 5.25, loyalty: 3.75, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 5.50, loyalty: 3.75, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 5.95, loyalty: 4.25, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 5.50, loyalty: 3.75, loyaltyTag: 'Nectar' },
-      aldi: { regular: 2.49 },
-      lidl: { regular: 2.49 },
-      waitrose: { regular: 5.65, loyalty: 4.00, loyaltyTag: 'myWaitrose' },
-    },
-  },
-
-  // ── HOUSEHOLD ──
-  {
-    id: 'toilet-roll-9pk',
-    name: 'Andrex Classic Clean Toilet Tissue',
-    unit: '9 rolls',
-    category: 'Household',
-    emoji: '🧻',
-    searchQuery: 'andrex toilet roll 9 pack',
-    prices: {
-      asda: { regular: 6.25, loyalty: 5.00, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 6.50, loyalty: 5.00, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 7.25, loyalty: 5.75, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 6.50, loyalty: 5.00, loyaltyTag: 'Nectar' },
-      aldi: { regular: 3.99 },
-      lidl: { regular: 3.99, loyalty: 3.49, loyaltyTag: 'Lidl Plus' },
-      waitrose: { regular: 6.75, loyalty: 5.25, loyaltyTag: 'myWaitrose' },
-    },
-  },
-  {
-    id: 'laundry-pods-30',
-    name: 'Ariel All-in-1 Laundry Pods',
-    unit: '30 washes',
-    category: 'Household',
-    emoji: '🧺',
-    searchQuery: 'ariel all in 1 pods 30',
-    prices: {
-      asda: { regular: 8.50, loyalty: 6.50, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 9.00, loyalty: 6.00, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 9.75, loyalty: 7.00, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 9.00, loyalty: 6.00, loyaltyTag: 'Nectar' },
-      aldi: { regular: 4.99 },
-      lidl: { regular: 4.99 },
-      waitrose: { regular: 9.25, loyalty: 6.75, loyaltyTag: 'myWaitrose' },
-    },
-  },
-  {
-    id: 'fairy-liquid-900ml',
-    name: 'Fairy Original Washing Up Liquid',
-    unit: '900ml',
-    category: 'Household',
-    emoji: '🫧',
-    searchQuery: 'fairy washing up liquid 900ml',
-    prices: {
-      asda: { regular: 3.00, loyalty: 2.25, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 3.25, loyalty: 2.25, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 3.65, loyalty: 2.75, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 3.25, loyalty: 2.25, loyaltyTag: 'Nectar' },
-      aldi: { regular: 2.49 },
-      lidl: { regular: 2.49, loyalty: 2.09, loyaltyTag: 'Lidl Plus' },
-      waitrose: { regular: 3.25, loyalty: 2.50, loyaltyTag: 'myWaitrose' },
-    },
-  },
-  {
-    id: 'kitchen-roll-4pk',
-    name: 'Plenty Kitchen Towel',
-    unit: '4 rolls',
-    category: 'Household',
-    emoji: '🧻',
-    searchQuery: 'plenty kitchen roll 4 pack',
-    prices: {
-      asda: { regular: 4.50, loyalty: 3.50, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 4.75, loyalty: 3.50, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 5.25, loyalty: 4.00, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 4.75, loyalty: 3.50, loyaltyTag: 'Nectar' },
-      aldi: { regular: 2.99 },
-      lidl: { regular: 2.99 },
-      waitrose: { regular: 4.85, loyalty: 3.75, loyaltyTag: 'myWaitrose' },
-    },
-  },
-  {
-    id: 'dishwasher-tabs-40',
-    name: 'Finish Quantum Dishwasher Tablets',
-    unit: '40 pack',
-    category: 'Household',
-    emoji: '🍽️',
-    searchQuery: 'finish quantum dishwasher tablets 40',
-    prices: {
-      asda: { regular: 9.00, loyalty: 6.50, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 9.50, loyalty: 6.00, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 10.50, loyalty: 7.50, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 9.50, loyalty: 6.00, loyaltyTag: 'Nectar' },
-      aldi: { regular: 4.49 },
-      lidl: { regular: 4.49, loyalty: 3.99, loyaltyTag: 'Lidl Plus' },
-      waitrose: { regular: 9.75, loyalty: 7.00, loyaltyTag: 'myWaitrose' },
-    },
-  },
-  {
-    id: 'shower-gel-500ml',
-    name: 'Dove Deeply Nourishing Body Wash',
-    unit: '450ml',
-    category: 'Household',
-    emoji: '🧴',
-    searchQuery: 'dove body wash 450ml',
-    prices: {
-      asda: { regular: 3.25, loyalty: 2.50, loyaltyTag: 'Asda Rewards' },
-      tesco: { regular: 3.50, loyalty: 2.25, loyaltyTag: 'Clubcard' },
-      tesco_express: { regular: 3.95, loyalty: 2.75, loyaltyTag: 'Clubcard' },
-      sainsburys: { regular: 3.50, loyalty: 2.25, loyaltyTag: 'Nectar' },
-      aldi: { regular: 2.49 },
-      lidl: { regular: 2.49 },
-      waitrose: { regular: 3.60, loyalty: 2.50, loyaltyTag: 'myWaitrose' },
-    },
-  },
 ];
 
 /**
+ * Fetches a real, open-licensed product packshot from Open Food Facts UK.
+ */
+async function fetchOpenFoodFactsImage(query) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
+      query
+    )}&search_simple=1&action=process&json=1&page_size=5&fields=product_name,image_front_small_url,image_front_url`;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'UKBasketPriceCompare/1.0 (https://hazproject.github.io)',
+        Accept: 'application/json',
+      },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const products = data?.products || [];
+    for (const p of products) {
+      const img = p.image_front_small_url || p.image_front_url;
+      if (img && img.startsWith('https://')) {
+        return img;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Optional live check against Sainsbury's public product search JSON endpoint.
- * Fails gracefully (returns null) if blocked or offline so the daily job never crashes.
  */
 async function tryFetchSainsburysPrice(query) {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
-    const url = `https://www.sainsburys.co.uk/groceries-api/gol-services/product/v1/product?filter[keyword]=${encodeURIComponent(query)}&page_number=1&page_size=3`;
+    const url = `https://www.sainsburys.co.uk/groceries-api/gol-services/product/v1/product?filter[keyword]=${encodeURIComponent(
+      query
+    )}&page_number=1&page_size=3`;
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
@@ -978,7 +1453,9 @@ async function main() {
   }
 
   const enableLiveFetch = process.env.ENABLE_LIVE_FETCH === '1';
+  const fetchImages = process.env.FETCH_IMAGES === '1';
   let liveUpdatedCount = 0;
+  let imagesFoundCount = 0;
 
   const products = [];
   for (const item of BASELINE_PRODUCTS) {
@@ -987,6 +1464,12 @@ async function main() {
 
     for (const store of STORES) {
       const basePrice = item.prices[store.id];
+      if (!basePrice) {
+        // Explicitly unavailable at this store
+        nextPrices[store.id] = null;
+        continue;
+      }
+
       const prevStorePrice = prevItem?.prices?.[store.id];
       const entry = {
         regular: basePrice.regular,
@@ -994,7 +1477,6 @@ async function main() {
         ...(basePrice.loyaltyTag ? { loyaltyTag: basePrice.loyaltyTag } : {}),
       };
 
-      // If live fetch is enabled in GitHub Actions, try Sainsbury's public JSON endpoint
       if (enableLiveFetch && store.id === 'sainsburys') {
         const live = await tryFetchSainsburysPrice(item.searchQuery);
         if (live) {
@@ -1017,15 +1499,29 @@ async function main() {
       nextPrices[store.id] = entry;
     }
 
+    // Preserve cached imageUrl, or fetch from Open Food Facts UK if requested/missing
+    let imageUrl = prevItem?.imageUrl || null;
+    if (!imageUrl && fetchImages && (item.offQuery || item.isBranded)) {
+      imageUrl = await fetchOpenFoodFactsImage(item.offQuery || item.searchQuery);
+      if (imageUrl) {
+        imagesFoundCount++;
+        console.log(`  [img] ${item.name} -> ${imageUrl}`);
+      }
+    } else if (imageUrl) {
+      imagesFoundCount++;
+    }
+
+    const { offQuery: _unused, ...cleanItem } = item;
     products.push({
-      ...item,
+      ...cleanItem,
+      ...(imageUrl ? { imageUrl } : {}),
       prices: nextPrices,
     });
   }
 
   const now = new Date();
   const payload = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     currency: 'GBP',
     symbol: '£',
     lastUpdated: now.toISOString(),
@@ -1041,8 +1537,9 @@ async function main() {
   }
 
   console.log(
-    `[uk-grocery] Wrote ${products.length} products across ${STORES.length} stores to public/data and data/ (live synced: ${liveUpdatedCount}) at ${payload.lastUpdated}`
+    `[uk-grocery] Wrote ${products.length} products across ${STORES.length} stores (images: ${imagesFoundCount}, live synced: ${liveUpdatedCount}) at ${payload.lastUpdated}`
   );
+  process.exit(0);
 }
 
 main().catch((err) => {

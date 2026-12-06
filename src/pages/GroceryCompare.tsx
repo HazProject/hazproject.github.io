@@ -23,6 +23,7 @@ import {
   Store,
   ClipboardCheck,
   X,
+  AlertTriangle,
 } from 'lucide-react';
 import bundledFeed from '../../public/data/uk-grocery-prices.json';
 import './groceryCompare.css';
@@ -60,11 +61,15 @@ interface StorePrice {
 interface GroceryProduct {
   id: string;
   name: string;
+  brand?: string;
+  isBranded?: boolean;
+  isExclusive?: boolean;
+  imageUrl?: string;
   unit: string;
   category: string;
   emoji: string;
   searchQuery: string;
-  prices: Record<StoreId, StorePrice>;
+  prices: Record<StoreId, StorePrice | null>;
   isCustom?: boolean;
 }
 
@@ -81,11 +86,14 @@ interface PriceFeed {
 
 type CartMap = Record<string, number>;
 type LoyaltyCardsMap = Record<StoreId, boolean>;
-type PriceOverridesMap = Record<string, Partial<Record<StoreId, { regular: number; loyalty?: number }>>>;
+type PriceOverrideValue = { regular: number; loyalty?: number } | null;
+type PriceOverridesMap = Record<string, Partial<Record<StoreId, PriceOverrideValue>>>;
 
 interface OrderLineItem {
   productId: string;
   name: string;
+  brand?: string;
+  imageUrl?: string;
   unit: string;
   emoji: string;
   searchQuery: string;
@@ -112,6 +120,7 @@ interface SavedOrder {
 }
 
 type ActiveTab = 'browse' | 'cart' | 'order' | 'saved';
+type BrandFilter = 'all' | 'branded' | 'exclusive' | 'own';
 
 /* -------------------------------------------------------
    STORAGE KEYS & HELPERS
@@ -120,7 +129,7 @@ const LS_CART = 'uk_grocery_cart_v1';
 const LS_LOYALTY = 'uk_grocery_loyalty_v1';
 const LS_ORDERS = 'uk_grocery_saved_orders_v1';
 const LS_CUSTOM_ITEMS = 'uk_grocery_custom_items_v1';
-const LS_OVERRIDES = 'uk_grocery_price_overrides_v1';
+const LS_OVERRIDES = 'uk_grocery_price_overrides_v2';
 
 const DEFAULT_LOYALTY: LoyaltyCardsMap = {
   asda: true,
@@ -192,6 +201,39 @@ function safeReadLS<T>(key: string, fallback: T): T {
   }
 }
 
+/* ── Product Thumbnail (real packshot with graceful emoji fallback) ── */
+const ProductThumb: React.FC<{
+  imageUrl?: string;
+  emoji: string;
+  alt: string;
+  small?: boolean;
+}> = ({ imageUrl, emoji, alt, small }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (imageUrl && !failed) {
+    return (
+      <div className={`gc-product-thumb ${small ? 'gc-product-thumb-sm' : ''}`}>
+        <img
+          src={imageUrl}
+          alt={alt}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="gc-product-emoji"
+      style={small ? { width: 36, height: 36, fontSize: '1.15rem', borderRadius: 9 } : undefined}
+    >
+      {emoji}
+    </div>
+  );
+};
+
 /* -------------------------------------------------------
    COMPONENT
 ------------------------------------------------------- */
@@ -203,6 +245,7 @@ export default function GroceryCompare() {
   // Filters
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
+  const [brandFilter, setBrandFilter] = useState<BrandFilter>('all');
   const [sortBy, setSortBy] = useState<'default' | 'cheapest' | 'loyalty' | 'az' | 'incart'>('default');
 
   // Persisted state
@@ -234,21 +277,24 @@ export default function GroceryCompare() {
     store: StoreInfo;
     regular: string;
     loyalty: string;
+    unavailable: boolean;
   } | null>(null);
 
   // Custom product form state
   const [newItemName, setNewItemName] = useState('');
+  const [newItemBrand, setNewItemBrand] = useState('');
+  const [newItemImageUrl, setNewItemImageUrl] = useState('');
   const [newItemUnit, setNewItemUnit] = useState('1 pack');
   const [newItemCategory, setNewItemCategory] = useState('Pantry & Tins');
   const [newItemEmoji, setNewItemEmoji] = useState('🛒');
   const [newItemPrices, setNewItemPrices] = useState<Record<StoreId, string>>({
-    asda: '2.00',
-    tesco: '2.10',
-    tesco_express: '2.40',
-    sainsburys: '2.10',
-    aldi: '1.79',
-    lidl: '1.79',
-    waitrose: '2.50',
+    asda: '2.50',
+    tesco: '2.60',
+    tesco_express: '',
+    sainsburys: '2.60',
+    aldi: '',
+    lidl: '',
+    waitrose: '2.85',
   });
 
   const showToast = useCallback((msg: string) => {
@@ -277,7 +323,7 @@ export default function GroceryCompare() {
     localStorage.setItem(LS_OVERRIDES, JSON.stringify(priceOverrides));
   }, [priceOverrides]);
 
-  // Fetch latest daily JSON feed on mount & on manual refresh
+  // Fetch latest daily JSON feed on mount & manual refresh
   const refreshPrices = useCallback(
     async (silent = false) => {
       setRefreshing(true);
@@ -323,9 +369,11 @@ export default function GroceryCompare() {
       const nextPrices = { ...prod.prices };
       for (const sId of Object.keys(ov) as StoreId[]) {
         const patch = ov[sId];
-        if (patch && nextPrices[sId]) {
+        if (patch === null) {
+          nextPrices[sId] = null;
+        } else if (patch) {
           nextPrices[sId] = {
-            ...nextPrices[sId],
+            ...(nextPrices[sId] || {}),
             regular: patch.regular,
             ...(patch.loyalty !== undefined
               ? { loyalty: patch.loyalty, loyaltyTag: storeMap[sId]?.loyaltyName }
@@ -361,11 +409,11 @@ export default function GroceryCompare() {
     return `Custom (${active.join(', ')})`;
   }, [loyaltyMode, stores, loyaltyCards]);
 
-  // Helper: get effective price for a product at a store given a loyalty map
+  // Effective price for a product at a store (returns null if NOT stocked at that store)
   const getEffectivePrice = useCallback(
     (product: GroceryProduct, storeId: StoreId, cards: LoyaltyCardsMap = loyaltyCards) => {
       const p = product.prices[storeId];
-      if (!p) return { effective: 0, regular: 0, usedLoyalty: false, saving: 0 };
+      if (!p) return null;
       const useLoyalty = Boolean(cards[storeId] && p.loyalty !== undefined && p.loyalty < p.regular);
       const effective = useLoyalty ? p.loyalty! : p.regular;
       return {
@@ -379,15 +427,18 @@ export default function GroceryCompare() {
     [loyaltyCards, storeMap]
   );
 
-  // Helper: find cheapest store for a product
-  const getCheapestForProduct = useCallback(
+  // Cheapest available store + availability count for a product
+  const getProductSummary = useCallback(
     (product: GroceryProduct, cards: LoyaltyCardsMap = loyaltyCards) => {
-      let bestStore: StoreId = 'aldi';
+      let bestStore: StoreId | null = null;
       let bestPrice = Infinity;
       let maxLoyaltySaving = 0;
+      const availableStores: StoreId[] = [];
 
       for (const s of stores) {
         const res = getEffectivePrice(product, s.id, cards);
+        if (!res) continue;
+        availableStores.push(s.id);
         if (res.effective < bestPrice) {
           bestPrice = res.effective;
           bestStore = s.id;
@@ -397,7 +448,7 @@ export default function GroceryCompare() {
           maxLoyaltySaving = Number((p.regular - p.loyalty).toFixed(2));
         }
       }
-      return { bestStore, bestPrice, maxLoyaltySaving };
+      return { bestStore, bestPrice, maxLoyaltySaving, availableStores };
     },
     [stores, getEffectivePrice, loyaltyCards]
   );
@@ -407,7 +458,15 @@ export default function GroceryCompare() {
     const q = search.trim().toLowerCase();
     let list = allProducts.filter((p) => {
       if (category !== 'All' && p.category !== category) return false;
-      if (q && !p.name.toLowerCase().includes(q) && !p.category.toLowerCase().includes(q)) {
+      if (brandFilter === 'branded' && !p.isBranded) return false;
+      if (brandFilter === 'exclusive' && !p.isExclusive) return false;
+      if (brandFilter === 'own' && p.isBranded) return false;
+      if (
+        q &&
+        !p.name.toLowerCase().includes(q) &&
+        !(p.brand || '').toLowerCase().includes(q) &&
+        !p.category.toLowerCase().includes(q)
+      ) {
         return false;
       }
       return true;
@@ -415,12 +474,12 @@ export default function GroceryCompare() {
 
     if (sortBy === 'cheapest') {
       list = [...list].sort(
-        (a, b) => getCheapestForProduct(a).bestPrice - getCheapestForProduct(b).bestPrice
+        (a, b) => getProductSummary(a).bestPrice - getProductSummary(b).bestPrice
       );
     } else if (sortBy === 'loyalty') {
       list = [...list].sort(
         (a, b) =>
-          getCheapestForProduct(b).maxLoyaltySaving - getCheapestForProduct(a).maxLoyaltySaving
+          getProductSummary(b).maxLoyaltySaving - getProductSummary(a).maxLoyaltySaving
       );
     } else if (sortBy === 'az') {
       list = [...list].sort((a, b) => a.name.localeCompare(b.name));
@@ -428,7 +487,7 @@ export default function GroceryCompare() {
       list = [...list].sort((a, b) => (cart[b.id] || 0) - (cart[a.id] || 0));
     }
     return list;
-  }, [allProducts, search, category, sortBy, getCheapestForProduct, cart]);
+  }, [allProducts, search, category, brandFilter, sortBy, getProductSummary, cart]);
 
   // Cart item list
   const cartEntries = useMemo(() => {
@@ -443,15 +502,22 @@ export default function GroceryCompare() {
     [cartEntries]
   );
 
-  // Auto-calculated totals across ALL 7 stores (without re-adding!)
+  // Auto-calculated totals across ALL 7 stores (tracking missing/unavailable items!)
   const storeTotals = useMemo(() => {
     const rows = stores.map((store) => {
       let total = 0;
       let regularTotal = 0;
       let loyaltySavings = 0;
+      let availableLines = 0;
+      const missingItems: GroceryProduct[] = [];
 
       for (const { product, qty } of cartEntries) {
         const res = getEffectivePrice(product, store.id, loyaltyCards);
+        if (!res) {
+          missingItems.push(product);
+          continue;
+        }
+        availableLines++;
         total += res.effective * qty;
         regularTotal += res.regular * qty;
         loyaltySavings += res.saving * qty;
@@ -462,48 +528,65 @@ export default function GroceryCompare() {
         total: Number(total.toFixed(2)),
         regularTotal: Number(regularTotal.toFixed(2)),
         loyaltySavings: Number(loyaltySavings.toFixed(2)),
+        availableLines,
+        missingItems,
+        hasAllItems: missingItems.length === 0 && cartEntries.length > 0,
       };
     });
 
-    return rows.sort((a, b) => a.total - b.total);
+    // Sort: full-stock stores first (cheapest to priciest), then partial-stock stores (fewest missing, then cheapest)
+    return rows.sort((a, b) => {
+      if (a.missingItems.length !== b.missingItems.length) {
+        return a.missingItems.length - b.missingItems.length;
+      }
+      return a.total - b.total;
+    });
   }, [stores, cartEntries, getEffectivePrice, loyaltyCards]);
 
-  // Compare cheapest store WITH all loyalty vs WITHOUT any loyalty
+  // Compare cheapest FULL-STOCK store WITH all loyalty vs WITHOUT any loyalty
   const loyaltyImpact = useMemo(() => {
     if (cartEntries.length === 0) return null;
     const calcBest = (cards: LoyaltyCardsMap) => {
-      let bestStore = stores[0];
+      let bestStore: StoreInfo | null = null;
       let bestTotal = Infinity;
       for (const s of stores) {
         let sum = 0;
+        let ok = true;
         for (const { product, qty } of cartEntries) {
-          sum += getEffectivePrice(product, s.id, cards).effective * qty;
+          const res = getEffectivePrice(product, s.id, cards);
+          if (!res) {
+            ok = false;
+            break;
+          }
+          sum += res.effective * qty;
         }
-        if (sum < bestTotal) {
+        if (ok && sum < bestTotal) {
           bestTotal = sum;
           bestStore = s;
         }
       }
-      return { store: bestStore, total: Number(bestTotal.toFixed(2)) };
+      return bestStore ? { store: bestStore, total: Number(bestTotal.toFixed(2)) } : null;
     };
-    const withAll = calcBest(DEFAULT_LOYALTY);
-    const withNone = calcBest(ALL_LOYALTY_OFF);
-    return { withAll, withNone };
+    return { withAll: calcBest(DEFAULT_LOYALTY), withNone: calcBest(ALL_LOYALTY_OFF) };
   }, [cartEntries, stores, getEffectivePrice]);
 
-  // Split-shop optimal total (cherry-picking cheapest store per item)
+  // Split-shop optimal total (covers 100% of items, including store exclusives!)
   const splitShop = useMemo(() => {
     let total = 0;
     let savings = 0;
     const items: OrderLineItem[] = [];
     for (const { product, qty } of cartEntries) {
-      const { bestStore } = getCheapestForProduct(product, loyaltyCards);
+      const { bestStore } = getProductSummary(product, loyaltyCards);
+      if (!bestStore) continue;
       const res = getEffectivePrice(product, bestStore, loyaltyCards);
+      if (!res) continue;
       total += res.effective * qty;
       savings += res.saving * qty;
       items.push({
         productId: product.id,
         name: product.name,
+        brand: product.brand,
+        imageUrl: product.imageUrl,
         unit: product.unit,
         emoji: product.emoji,
         searchQuery: product.searchQuery,
@@ -520,7 +603,7 @@ export default function GroceryCompare() {
       savings: Number(savings.toFixed(2)),
       items,
     };
-  }, [cartEntries, getCheapestForProduct, getEffectivePrice, loyaltyCards]);
+  }, [cartEntries, getProductSummary, getEffectivePrice, loyaltyCards]);
 
   // Cart mutations
   const setQty = (productId: string, delta: number) => {
@@ -556,11 +639,14 @@ export default function GroceryCompare() {
       label = `${store.name} Shop (${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })})`;
       for (const { product, qty } of cartEntries) {
         const res = getEffectivePrice(product, target, loyaltyCards);
+        if (!res) continue; // skip unavailable items at this single store
         total += res.effective * qty;
         savings += res.saving * qty;
         items.push({
           productId: product.id,
           name: product.name,
+          brand: product.brand,
+          imageUrl: product.imageUrl,
           unit: product.unit,
           emoji: product.emoji,
           searchQuery: product.searchQuery,
@@ -571,6 +657,10 @@ export default function GroceryCompare() {
           usedLoyalty: res.usedLoyalty,
           loyaltyTag: res.loyaltyTag,
         });
+      }
+      if (items.length === 0) {
+        showToast(`None of your cart items are stocked at ${store.name}`);
+        return;
       }
       total = Number(total.toFixed(2));
       savings = Number(savings.toFixed(2));
@@ -596,10 +686,9 @@ export default function GroceryCompare() {
     showToast(`Order ${id} created & saved to Previous Orders!`);
   };
 
-  // Save current cart as reusable template without placing
+  // Save current cart as reusable template
   const saveCartAsList = () => {
     if (cartEntries.length === 0) return;
-    const cheapest = storeTotals[0];
     const name = window.prompt(
       'Name this saved grocery list (e.g. "Weekly Essentials"):',
       `Weekly Essentials (${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })})`
@@ -607,33 +696,39 @@ export default function GroceryCompare() {
     if (!name) return;
 
     const id = makeOrderRef();
-    const items: OrderLineItem[] = cartEntries.map(({ product, qty }) => {
-      const res = getEffectivePrice(product, cheapest.store.id, loyaltyCards);
-      return {
-        productId: product.id,
-        name: product.name,
-        unit: product.unit,
-        emoji: product.emoji,
-        searchQuery: product.searchQuery,
-        qty,
-        storeId: cheapest.store.id,
-        unitPrice: res.effective,
-        regularUnitPrice: res.regular,
-        usedLoyalty: res.usedLoyalty,
-        loyaltyTag: res.loyaltyTag,
-      };
-    });
+    const useSplit = !storeTotals[0]?.hasAllItems;
+    const items: OrderLineItem[] = useSplit
+      ? splitShop.items
+      : cartEntries.map(({ product, qty }) => {
+          const targetStore = storeTotals[0].store.id;
+          const res = getEffectivePrice(product, targetStore, loyaltyCards)!;
+          return {
+            productId: product.id,
+            name: product.name,
+            brand: product.brand,
+            imageUrl: product.imageUrl,
+            unit: product.unit,
+            emoji: product.emoji,
+            searchQuery: product.searchQuery,
+            qty,
+            storeId: targetStore,
+            unitPrice: res.effective,
+            regularUnitPrice: res.regular,
+            usedLoyalty: res.usedLoyalty,
+            loyaltyTag: res.loyaltyTag,
+          };
+        });
 
     const saved: SavedOrder = {
       id,
       label: name.trim(),
       createdAt: new Date().toISOString(),
       mode: 'saved-list',
-      storeId: cheapest.store.id,
+      storeId: useSplit ? 'split' : storeTotals[0].store.id,
       loyaltyModeLabel,
       loyaltySnapshot: { ...loyaltyCards },
-      originalTotal: cheapest.total,
-      originalSavings: cheapest.loyaltySavings,
+      originalTotal: useSplit ? splitShop.total : storeTotals[0].total,
+      originalSavings: useSplit ? splitShop.savings : storeTotals[0].loyaltySavings,
       items,
       checkedIds: [],
     };
@@ -659,7 +754,7 @@ export default function GroceryCompare() {
     );
   };
 
-  // Recalculate a saved order at TODAY's live prices
+  // Recalculate saved order at TODAY's live prices
   const getSavedOrderTodayTotal = useCallback(
     (order: SavedOrder) => {
       let total = 0;
@@ -669,18 +764,22 @@ export default function GroceryCompare() {
           total += item.unitPrice * item.qty;
           continue;
         }
-        const targetStore: StoreId =
+        const targetStore: StoreId | null =
           order.storeId === 'split'
-            ? getCheapestForProduct(prod, loyaltyCards).bestStore
+            ? getProductSummary(prod, loyaltyCards).bestStore
             : (order.storeId as StoreId);
-        total += getEffectivePrice(prod, targetStore, loyaltyCards).effective * item.qty;
+        if (!targetStore) {
+          total += item.unitPrice * item.qty;
+          continue;
+        }
+        const res = getEffectivePrice(prod, targetStore, loyaltyCards);
+        total += (res ? res.effective : item.unitPrice) * item.qty;
       }
       return Number(total.toFixed(2));
     },
-    [productMap, getCheapestForProduct, getEffectivePrice, loyaltyCards]
+    [productMap, getProductSummary, getEffectivePrice, loyaltyCards]
   );
 
-  // Active order object
   const activeOrder = useMemo(
     () => savedOrders.find((o) => o.id === activeOrderId) || savedOrders[0] || null,
     [savedOrders, activeOrderId]
@@ -724,20 +823,35 @@ export default function GroceryCompare() {
     });
   };
 
-  // Add custom product
+  // Add custom product (blank store price = Not available at that store)
   const handleAddCustomProduct = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newItemName.trim()) return;
 
-    const prices = {} as Record<StoreId, StorePrice>;
+    const prices = {} as Record<StoreId, StorePrice | null>;
+    let stockedCount = 0;
     for (const s of stores) {
-      const val = parseFloat(newItemPrices[s.id]);
-      prices[s.id] = { regular: Number.isFinite(val) && val > 0 ? Number(val.toFixed(2)) : 2.0 };
+      const rawStr = newItemPrices[s.id]?.trim();
+      const val = rawStr ? parseFloat(rawStr) : NaN;
+      if (Number.isFinite(val) && val > 0) {
+        prices[s.id] = { regular: Number(val.toFixed(2)) };
+        stockedCount++;
+      } else {
+        prices[s.id] = null;
+      }
+    }
+    if (stockedCount === 0) {
+      showToast('Enter a price for at least 1 supermarket');
+      return;
     }
 
     const custom: GroceryProduct = {
       id: `custom-${Date.now()}`,
       name: newItemName.trim(),
+      brand: newItemBrand.trim() || 'Custom Brand',
+      isBranded: Boolean(newItemBrand.trim()),
+      isExclusive: stockedCount === 1,
+      imageUrl: newItemImageUrl.trim() || undefined,
       unit: newItemUnit.trim() || '1 pack',
       category: newItemCategory,
       emoji: newItemEmoji || '🛒',
@@ -749,14 +863,30 @@ export default function GroceryCompare() {
     setCustomProducts((prev) => [custom, ...prev]);
     setCart((prev) => ({ ...prev, [custom.id]: 1 }));
     setNewItemName('');
+    setNewItemBrand('');
+    setNewItemImageUrl('');
     setShowAddCustom(false);
     showToast(`Added "${custom.name}" and placed 1 in your cart!`);
   };
 
-  // Save inline price edit
+  // Save inline price edit (or mark Not available)
   const savePriceEdit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingPrice) return;
+
+    if (editingPrice.unavailable) {
+      setPriceOverrides((prev) => ({
+        ...prev,
+        [editingPrice.product.id]: {
+          ...(prev[editingPrice.product.id] || {}),
+          [editingPrice.store.id]: null,
+        },
+      }));
+      showToast(`Marked ${editingPrice.product.name} unavailable at ${editingPrice.store.shortName}`);
+      setEditingPrice(null);
+      return;
+    }
+
     const reg = parseFloat(editingPrice.regular);
     const loy = editingPrice.loyalty.trim() ? parseFloat(editingPrice.loyalty) : undefined;
     if (!Number.isFinite(reg) || reg <= 0) return;
@@ -827,8 +957,9 @@ export default function GroceryCompare() {
     e.target.value = '';
   };
 
-  const cheapestCartStore = storeTotals[0];
-  const priciestCartStore = storeTotals[storeTotals.length - 1];
+  const fullStockStores = storeTotals.filter((r) => r.hasAllItems);
+  const cheapestFullStore = fullStockStores[0] || null;
+  const priciestFullStore = fullStockStores[fullStockStores.length - 1] || null;
 
   return (
     <div className="gc-page">
@@ -862,9 +993,10 @@ export default function GroceryCompare() {
           <div>
             <h1 className="gc-title">🛒 UK Basket</h1>
             <p className="gc-subtitle">
-              Compare Asda, Tesco, Tesco Express, Sainsbury&apos;s, Aldi, Lidl &amp; Waitrose side-by-side.
-              Add items once to compare every store&apos;s basket total automatically, place an order
-              reference checklist, and reorder saved shops in one click.
+              Compare branded items, store exclusives &amp; everyday staples across Asda, Tesco,
+              Tesco Express, Sainsbury&apos;s, Aldi, Lidl &amp; Waitrose. See immediately which stores
+              don&apos;t stock a brand, add items once to compare all 7 baskets, and reorder saved
+              shops in 1 click.
             </p>
             <div className="gc-store-badges">
               {stores.map((s) => (
@@ -972,10 +1104,29 @@ export default function GroceryCompare() {
               <input
                 className="gc-input"
                 type="text"
-                placeholder="Search milk, chicken, eggs, Heinz beans, toilet roll..."
+                placeholder="Search Lurpak, Heinz, Cathedral City, Aldi Norpak, milk..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
+            </div>
+
+            <div className="gc-segmented">
+              {(
+                [
+                  ['all', 'All'],
+                  ['branded', 'Branded'],
+                  ['exclusive', 'Store Exclusives'],
+                  ['own', 'Own-Brand'],
+                ] as [BrandFilter, string][]
+              ).map(([val, lbl]) => (
+                <button
+                  key={val}
+                  className={`gc-seg-btn ${brandFilter === val ? 'active' : ''}`}
+                  onClick={() => setBrandFilter(val)}
+                >
+                  {lbl}
+                </button>
+              ))}
             </div>
 
             <select
@@ -1010,7 +1161,8 @@ export default function GroceryCompare() {
           <div className="gc-product-list">
             {filteredProducts.map((product) => {
               const qty = cart[product.id] || 0;
-              const { bestStore, bestPrice, maxLoyaltySaving } = getCheapestForProduct(product);
+              const { bestStore, bestPrice, maxLoyaltySaving, availableStores } =
+                getProductSummary(product);
 
               return (
                 <article
@@ -1019,19 +1171,38 @@ export default function GroceryCompare() {
                 >
                   <div className="gc-product-head">
                     <div className="gc-product-meta">
-                      <div className="gc-product-emoji">{product.emoji}</div>
+                      <ProductThumb
+                        imageUrl={product.imageUrl}
+                        emoji={product.emoji}
+                        alt={product.name}
+                      />
                       <div>
                         <div className="gc-product-name">
                           {product.name}{' '}
                           <span style={{ color: 'rgba(255,255,255,0.45)', fontWeight: 400, fontSize: '0.84rem' }}>
                             · {product.unit}
                           </span>
+                          {product.isExclusive && product.brand && (
+                            <span className="gc-exclusive-badge">★ {product.brand}</span>
+                          )}
+                          {!product.isExclusive && product.isBranded && product.brand && (
+                            <span className="gc-brand-badge">{product.brand}</span>
+                          )}
                         </div>
                         <div className="gc-product-sub">
                           <span>{product.category}</span>
-                          <span className="gc-best-badge">
-                            Cheapest: {storeMap[bestStore]?.shortName} {formatGBP(bestPrice)}
-                          </span>
+                          {bestStore && (
+                            <span className="gc-best-badge">
+                              Cheapest: {storeMap[bestStore]?.shortName} {formatGBP(bestPrice)}
+                            </span>
+                          )}
+                          {availableStores.length < stores.length && (
+                            <span className="gc-avail-badge">
+                              {availableStores.length === 1
+                                ? `Only at ${storeMap[availableStores[0]]?.name}`
+                                : `Stocked at ${availableStores.length}/${stores.length} stores`}
+                            </span>
+                          )}
                           {maxLoyaltySaving > 0 && (
                             <span className="gc-loyalty-save-badge">
                               Save up to {formatGBP(maxLoyaltySaving)} w/ loyalty
@@ -1076,8 +1247,42 @@ export default function GroceryCompare() {
                     {stores.map((store) => {
                       const raw = product.prices[store.id];
                       const res = getEffectivePrice(product, store.id);
+                      const isEdited =
+                        priceOverrides[product.id] !== undefined &&
+                        Object.prototype.hasOwnProperty.call(priceOverrides[product.id], store.id);
+
+                      if (!raw || !res) {
+                        return (
+                          <div
+                            key={store.id}
+                            className="gc-price-cell unavailable"
+                            onClick={() =>
+                              setEditingPrice({
+                                product,
+                                store,
+                                regular: '',
+                                loyalty: '',
+                                unavailable: true,
+                              })
+                            }
+                            title={`Not stocked at ${store.name} (click to add local price)`}
+                          >
+                            <div className="gc-cell-store">
+                              <span className="gc-cell-store-left">
+                                <span className="gc-store-dot" style={{ background: store.color }} />
+                                {store.shortName}
+                              </span>
+                              {isEdited && <span className="gc-cell-edited" title="Local override" />}
+                            </div>
+                            <div className="gc-cell-na">— Not available</div>
+                            <span className="gc-cell-hint" style={{ opacity: 0.45 }}>
+                              Not stocked
+                            </span>
+                          </div>
+                        );
+                      }
+
                       const isCheapest = Math.abs(res.effective - bestPrice) < 0.001;
-                      const isEdited = Boolean(priceOverrides[product.id]?.[store.id]);
 
                       return (
                         <div
@@ -1089,9 +1294,10 @@ export default function GroceryCompare() {
                               store,
                               regular: raw.regular.toFixed(2),
                               loyalty: raw.loyalty !== undefined ? raw.loyalty.toFixed(2) : '',
+                              unavailable: false,
                             })
                           }
-                          title="Click to edit local branch price"
+                          title="Click to edit local branch price or mark unavailable"
                         >
                           <div className="gc-cell-store">
                             <span className="gc-cell-store-left">
@@ -1129,7 +1335,7 @@ export default function GroceryCompare() {
 
             {filteredProducts.length === 0 && (
               <div className="gc-empty">
-                <p>No items match &ldquo;{search}&rdquo;.</p>
+                <p>No items match your current search/filter.</p>
                 <button
                   className="gc-btn gc-btn-primary"
                   style={{ marginTop: '0.75rem' }}
@@ -1138,7 +1344,7 @@ export default function GroceryCompare() {
                     setShowAddCustom(true);
                   }}
                 >
-                  <Plus size={16} /> Add &ldquo;{search}&rdquo; as Custom Item
+                  <Plus size={16} /> Add &ldquo;{search || 'New Item'}&rdquo; as Custom Item
                 </button>
               </div>
             )}
@@ -1157,7 +1363,7 @@ export default function GroceryCompare() {
               <h3 style={{ color: '#fff', marginBottom: '0.4rem' }}>Your universal cart is empty</h3>
               <p>
                 Add items once and we&apos;ll automatically calculate your total across all 7 UK
-                supermarkets without needing to re-add anything.
+                supermarkets and flag any store that doesn&apos;t stock a brand.
               </p>
               <div style={{ display: 'flex', gap: '0.65rem', justifyContent: 'center', marginTop: '1rem', flexWrap: 'wrap' }}>
                 <button className="gc-btn gc-btn-primary" onClick={() => setActiveTab('browse')}>
@@ -1173,50 +1379,59 @@ export default function GroceryCompare() {
           ) : (
             <>
               {/* Loyalty vs Non-Loyalty Comparison Banner */}
-              {loyaltyImpact && (
-                <div className="gc-panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <div style={{ fontSize: '0.78rem', color: '#a8d8ea', fontWeight: 600 }}>
-                      LOYALTY VS NON-LOYALTY SNAPSHOT
-                    </div>
+              <div className="gc-panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div style={{ fontSize: '0.78rem', color: '#a8d8ea', fontWeight: 600 }}>
+                    LOYALTY VS NON-LOYALTY SNAPSHOT
+                  </div>
+                  {loyaltyImpact?.withAll && loyaltyImpact?.withNone ? (
                     <div style={{ marginTop: '0.25rem', fontSize: '0.92rem' }}>
-                      Best <strong>With Loyalty</strong>:{' '}
+                      Best Full-Basket <strong>With Loyalty</strong>:{' '}
                       <span style={{ color: '#6ee7b7', fontWeight: 700 }}>
                         {loyaltyImpact.withAll.store.name} ({formatGBP(loyaltyImpact.withAll.total)})
                       </span>
                       {' · '}
-                      Best <strong>Without Loyalty</strong>:{' '}
+                      <strong>Without Loyalty</strong>:{' '}
                       <span style={{ color: '#fde68a', fontWeight: 700 }}>
                         {loyaltyImpact.withNone.store.name} ({formatGBP(loyaltyImpact.withNone.total)})
                       </span>
                     </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <button className="gc-btn gc-btn-sm" onClick={saveCartAsList}>
-                      <Save size={14} /> Save Cart as List
-                    </button>
-                    <button
-                      className="gc-btn gc-btn-danger gc-btn-sm"
-                      onClick={() => {
-                        setCart({});
-                        showToast('Cart cleared');
-                      }}
-                    >
-                      <Trash2 size={14} /> Clear Cart
-                    </button>
-                  </div>
+                  ) : (
+                    <div style={{ marginTop: '0.25rem', fontSize: '0.88rem', color: '#fde68a' }}>
+                      Your cart includes store-exclusive items — use <strong>Smart Split-Shop</strong> below to cover 100% of items!
+                    </div>
+                  )}
                 </div>
-              )}
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <button className="gc-btn gc-btn-sm" onClick={saveCartAsList}>
+                    <Save size={14} /> Save Cart as List
+                  </button>
+                  <button
+                    className="gc-btn gc-btn-danger gc-btn-sm"
+                    onClick={() => {
+                      setCart({});
+                      showToast('Cart cleared');
+                    }}
+                  >
+                    <Trash2 size={14} /> Clear Cart
+                  </button>
+                </div>
+              </div>
 
               {/* 7-Store Ranked Totals */}
               <div className="gc-cart-grid">
                 {storeTotals.map((row, idx) => {
-                  const diff = Number((row.total - cheapestCartStore.total).toFixed(2));
-                  const isWinner = idx === 0;
+                  const isWinner = row.hasAllItems && cheapestFullStore?.store.id === row.store.id;
+                  const diff =
+                    row.hasAllItems && cheapestFullStore
+                      ? Number((row.total - cheapestFullStore.total).toFixed(2))
+                      : null;
+
                   return (
                     <div
                       key={row.store.id}
                       className={`gc-store-total-card ${isWinner ? 'winner' : ''}`}
+                      style={!row.hasAllItems ? { opacity: 0.85 } : undefined}
                     >
                       <div className="gc-store-total-head">
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: '#fff' }}>
@@ -1224,38 +1439,69 @@ export default function GroceryCompare() {
                           {row.store.name}
                         </div>
                         <span className="gc-rank-pill">
-                          {isWinner ? '#1 Cheapest' : `#${idx + 1}`}
+                          {isWinner
+                            ? '#1 Cheapest Full'
+                            : row.hasAllItems
+                            ? `#${idx + 1} Full`
+                            : `${row.availableLines}/${cartEntries.length} in stock`}
                         </span>
                       </div>
 
-                      <div className="gc-big-total">{formatGBP(row.total)}</div>
-
-                      <div className="gc-diff-row">
-                        {isWinner ? (
-                          <span style={{ color: '#6ee7b7', fontWeight: 600 }}>
-                            Saves {formatGBP(priciestCartStore.total - row.total)} vs {priciestCartStore.store.shortName}
-                          </span>
-                        ) : (
-                          <span>+{formatGBP(diff)} vs {cheapestCartStore.store.shortName}</span>
-                        )}
+                      <div className="gc-big-total">
+                        {row.availableLines === 0 ? 'N/A' : formatGBP(row.total)}
                       </div>
+
+                      {!row.hasAllItems ? (
+                        <div className="gc-missing-box">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, marginBottom: '0.2rem' }}>
+                            <AlertTriangle size={13} /> Not available here ({row.missingItems.length}):
+                          </div>
+                          <div>
+                            {row.missingItems
+                              .slice(0, 3)
+                              .map((m) => m.name)
+                              .join(', ')}
+                            {row.missingItems.length > 3
+                              ? ` +${row.missingItems.length - 3} more`
+                              : ''}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="gc-diff-row">
+                          {isWinner && priciestFullStore && priciestFullStore.total > row.total ? (
+                            <span style={{ color: '#6ee7b7', fontWeight: 600 }}>
+                              Saves {formatGBP(priciestFullStore.total - row.total)} vs {priciestFullStore.store.shortName}
+                            </span>
+                          ) : diff !== null && diff > 0 ? (
+                            <span>+{formatGBP(diff)} vs {cheapestFullStore?.store.shortName}</span>
+                          ) : (
+                            <span style={{ color: '#6ee7b7' }}>All {cartEntries.length} items in stock</span>
+                          )}
+                        </div>
+                      )}
 
                       <div style={{ fontSize: '0.75rem', color: row.loyaltySavings > 0 ? '#fde68a' : 'rgba(255,255,255,0.45)' }}>
                         {row.loyaltySavings > 0
                           ? `★ Saved ${formatGBP(row.loyaltySavings)} with ${row.store.loyaltyName}`
                           : row.store.hasLoyaltyCard
                           ? loyaltyCards[row.store.id]
-                            ? `${row.store.loyaltyName} active (no extra promo on cart)`
-                            : `${row.store.loyaltyName} OFF (Standard prices)`
+                            ? `${row.store.loyaltyName} active`
+                            : `${row.store.loyaltyName} OFF (Standard)`
                           : 'Everyday Low Price (no card needed)'}
                       </div>
 
                       <button
                         className={`gc-btn ${isWinner ? 'gc-btn-emerald' : 'gc-btn-primary'} gc-btn-sm`}
                         style={{ marginTop: 'auto' }}
+                        disabled={row.availableLines === 0}
                         onClick={() => placeOrder(row.store.id)}
                       >
-                        <ClipboardCheck size={14} /> Place Order at {row.store.shortName}
+                        <ClipboardCheck size={14} />{' '}
+                        {row.availableLines === 0
+                          ? 'No items stocked'
+                          : row.hasAllItems
+                          ? `Place Order at ${row.store.shortName}`
+                          : `Partial Order (${row.availableLines}/${cartEntries.length})`}
                       </button>
                     </div>
                   );
@@ -1266,14 +1512,23 @@ export default function GroceryCompare() {
               <div className="gc-split-banner">
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', color: '#e9d5ff', fontWeight: 700, fontSize: '0.96rem' }}>
-                    <Sparkles size={16} color="#c084fc" /> Smart Split-Shop Total: {formatGBP(splitShop.total)}
+                    <Sparkles size={16} color="#c084fc" /> Smart Split-Shop Total: {formatGBP(splitShop.total)} (100% of items covered)
                   </div>
                   <div style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.68)', marginTop: '0.2rem' }}>
-                    Cherry-picking the cheapest supermarket for each item saves an extra{' '}
-                    <strong style={{ color: '#6ee7b7' }}>
-                      {formatGBP(Math.max(0, cheapestCartStore.total - splitShop.total))}
-                    </strong>{' '}
-                    compared to {cheapestCartStore.store.name}.
+                    {cheapestFullStore ? (
+                      <>
+                        Cherry-picking the cheapest supermarket for each item saves an extra{' '}
+                        <strong style={{ color: '#6ee7b7' }}>
+                          {formatGBP(Math.max(0, cheapestFullStore.total - splitShop.total))}
+                        </strong>{' '}
+                        compared to {cheapestFullStore.store.name}.
+                      </>
+                    ) : (
+                      <>
+                        Automatically assigns each branded or store-exclusive item to the cheapest
+                        supermarket that actually stocks it.
+                      </>
+                    )}
                   </div>
                 </div>
                 <button className="gc-btn gc-btn-primary" onClick={() => placeOrder('split')}>
@@ -1287,11 +1542,16 @@ export default function GroceryCompare() {
                   <ShoppingCart size={18} color="#c084fc" /> Items in Cart ({totalItemCount})
                 </div>
                 {cartEntries.map(({ product, qty }) => {
-                  const { bestStore, bestPrice } = getCheapestForProduct(product);
+                  const { bestStore, bestPrice, availableStores } = getProductSummary(product);
                   return (
                     <div key={product.id} className="gc-cart-item-row">
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
-                        <span style={{ fontSize: '1.25rem' }}>{product.emoji}</span>
+                        <ProductThumb
+                          imageUrl={product.imageUrl}
+                          emoji={product.emoji}
+                          alt={product.name}
+                          small
+                        />
                         <div>
                           <div style={{ fontWeight: 600, color: '#fff', fontSize: '0.92rem' }}>
                             {product.name}{' '}
@@ -1300,7 +1560,14 @@ export default function GroceryCompare() {
                             </span>
                           </div>
                           <div style={{ fontSize: '0.76rem', color: '#6ee7b7' }}>
-                            Best: {storeMap[bestStore]?.shortName} {formatGBP(bestPrice)} each · Line: {formatGBP(bestPrice * qty)}
+                            {bestStore
+                              ? `Best: ${storeMap[bestStore]?.shortName} ${formatGBP(bestPrice)} each · Line: ${formatGBP(bestPrice * qty)}`
+                              : 'Not stocked'}
+                            {availableStores.length < stores.length && (
+                              <span style={{ color: '#fdba74', marginLeft: '0.45rem' }}>
+                                ({availableStores.length}/7 stores)
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1389,7 +1656,6 @@ export default function GroceryCompare() {
                 </div>
               </div>
 
-              {/* Action Buttons */}
               <div className="gc-no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', marginBottom: '1rem' }}>
                 <button className="gc-btn gc-btn-sm" onClick={() => copyOrderChecklist(activeOrder)}>
                   <Copy size={14} /> Copy Checklist
@@ -1405,7 +1671,6 @@ export default function GroceryCompare() {
                 </button>
               </div>
 
-              {/* Tick Progress */}
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'rgba(255,255,255,0.7)' }}>
                 <span>
                   Shopping Progress: <strong>{activeOrder.checkedIds.length}</strong> /{' '}
@@ -1424,12 +1689,12 @@ export default function GroceryCompare() {
                 />
               </div>
 
-              {/* Itemized Checklist with Direct Store Links */}
               <div>
                 {activeOrder.items.map((item) => {
                   const checked = activeOrder.checkedIds.includes(item.productId);
                   const store = storeMap[item.storeId];
                   const storeSearchHref = `${store.searchUrl}${encodeURIComponent(item.searchQuery)}`;
+                  const liveProd = productMap.get(item.productId);
 
                   return (
                     <div
@@ -1443,7 +1708,12 @@ export default function GroceryCompare() {
                           checked={checked}
                           onChange={() => toggleOrderCheck(activeOrder.id, item.productId)}
                         />
-                        <span style={{ fontSize: '1.2rem' }}>{item.emoji}</span>
+                        <ProductThumb
+                          imageUrl={item.imageUrl || liveProd?.imageUrl}
+                          emoji={item.emoji}
+                          alt={item.name}
+                          small
+                        />
                         <div>
                           <div className="gc-check-name" style={{ fontWeight: 600, color: '#fff', fontSize: '0.92rem' }}>
                             {item.qty}× {item.name}{' '}
@@ -1612,22 +1882,29 @@ export default function GroceryCompare() {
         </div>
       )}
 
-      {/* ── Sticky Floating Cart Dock (shown on Browse tab when cart has items) ── */}
-      {activeTab === 'browse' && totalItemCount > 0 && cheapestCartStore && (
+      {/* ── Sticky Floating Cart Dock ── */}
+      {activeTab === 'browse' && totalItemCount > 0 && (
         <div className="gc-floating-dock">
           <div>
             <div style={{ fontSize: '0.76rem', color: 'rgba(255,255,255,0.65)' }}>
               {totalItemCount} item{totalItemCount === 1 ? '' : 's'} in cart · Auto-compared across 7 stores
             </div>
             <div style={{ fontSize: '0.96rem', fontWeight: 700, color: '#fff' }}>
-              Cheapest:{' '}
-              <span style={{ color: '#6ee7b7' }}>
-                {cheapestCartStore.store.name} {formatGBP(cheapestCartStore.total)}
-              </span>
-              {priciestCartStore && priciestCartStore.total > cheapestCartStore.total && (
-                <span style={{ fontSize: '0.78rem', color: '#fde68a', marginLeft: '0.5rem' }}>
-                  (Save {formatGBP(priciestCartStore.total - cheapestCartStore.total)} vs {priciestCartStore.store.shortName})
-                </span>
+              {cheapestFullStore ? (
+                <>
+                  Cheapest Full Basket:{' '}
+                  <span style={{ color: '#6ee7b7' }}>
+                    {cheapestFullStore.store.name} {formatGBP(cheapestFullStore.total)}
+                  </span>
+                </>
+              ) : (
+                <>
+                  Split-Shop Total:{' '}
+                  <span style={{ color: '#6ee7b7' }}>{formatGBP(splitShop.total)}</span>
+                  <span style={{ fontSize: '0.78rem', color: '#fde68a', marginLeft: '0.45rem' }}>
+                    (includes store exclusives)
+                  </span>
+                </>
               )}
             </div>
           </div>
@@ -1643,7 +1920,7 @@ export default function GroceryCompare() {
         <div className="gc-modal-backdrop" onClick={() => setShowAddCustom(false)}>
           <div className="gc-modal" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ color: '#fff', fontSize: '1.1rem' }}>Add Custom Grocery Item</h3>
+              <h3 style={{ color: '#fff', fontSize: '1.1rem' }}>Add Custom Grocery / Brand Item</h3>
               <button className="gc-btn gc-btn-ghost gc-btn-sm" onClick={() => setShowAddCustom(false)}>
                 <X size={15} />
               </button>
@@ -1658,6 +1935,15 @@ export default function GroceryCompare() {
                     placeholder="e.g. Lurpak Spreadable 400g"
                     value={newItemName}
                     onChange={(e) => setNewItemName(e.target.value)}
+                  />
+                </div>
+                <div className="gc-field">
+                  <label>Brand (optional)</label>
+                  <input
+                    className="gc-input"
+                    placeholder="e.g. Lurpak / Aldi Exclusive"
+                    value={newItemBrand}
+                    onChange={(e) => setNewItemBrand(e.target.value)}
                   />
                 </div>
                 <div className="gc-field">
@@ -1685,17 +1971,27 @@ export default function GroceryCompare() {
                   </select>
                 </div>
                 <div className="gc-field">
-                  <label>Icon Emoji</label>
+                  <label>Fallback Emoji</label>
                   <input
                     className="gc-input"
                     value={newItemEmoji}
                     onChange={(e) => setNewItemEmoji(e.target.value)}
                   />
                 </div>
+                <div className="gc-field" style={{ gridColumn: '1 / -1' }}>
+                  <label>Product Image URL (optional)</label>
+                  <input
+                    className="gc-input"
+                    type="url"
+                    placeholder="https://... (leave blank for emoji)"
+                    value={newItemImageUrl}
+                    onChange={(e) => setNewItemImageUrl(e.target.value)}
+                  />
+                </div>
               </div>
 
-              <div style={{ marginTop: '1rem', fontSize: '0.82rem', fontWeight: 600, color: '#a8d8ea' }}>
-                Store Prices (£ GBP)
+              <div style={{ marginTop: '1rem', fontSize: '0.8rem', fontWeight: 600, color: '#a8d8ea' }}>
+                Store Prices (£ GBP) — Leave blank if NOT available at that store
               </div>
               <div className="gc-form-grid">
                 {stores.map((s) => (
@@ -1706,6 +2002,7 @@ export default function GroceryCompare() {
                       type="number"
                       step="0.01"
                       min="0.01"
+                      placeholder="Not available"
                       value={newItemPrices[s.id]}
                       onChange={(e) =>
                         setNewItemPrices((prev) => ({ ...prev, [s.id]: e.target.value }))
@@ -1728,7 +2025,7 @@ export default function GroceryCompare() {
         </div>
       )}
 
-      {/* ── Modal: Quick Edit Local Store Price ── */}
+      {/* ── Modal: Quick Edit Local Store Price / Availability ── */}
       {editingPrice && (
         <div className="gc-modal-backdrop" onClick={() => setEditingPrice(null)}>
           <div className="gc-modal" onClick={(e) => e.stopPropagation()}>
@@ -1745,40 +2042,58 @@ export default function GroceryCompare() {
               — local branch adjustments are saved in your browser.
             </p>
             <form onSubmit={savePriceEdit}>
-              <div className="gc-form-grid">
-                <div className="gc-field">
-                  <label>Regular Price (£)</label>
-                  <input
-                    className="gc-input"
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    required
-                    value={editingPrice.regular}
-                    onChange={(e) =>
-                      setEditingPrice((prev) => (prev ? { ...prev, regular: e.target.value } : null))
-                    }
-                  />
-                </div>
-                {editingPrice.store.hasLoyaltyCard && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.85rem', fontSize: '0.84rem', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={editingPrice.unavailable}
+                  onChange={(e) =>
+                    setEditingPrice((prev) =>
+                      prev ? { ...prev, unavailable: e.target.checked } : null
+                    )
+                  }
+                />
+                Mark as <strong>Not available</strong> at {editingPrice.store.name}
+              </label>
+
+              {!editingPrice.unavailable && (
+                <div className="gc-form-grid">
                   <div className="gc-field">
-                    <label>{editingPrice.store.loyaltyName} Price (£ optional)</label>
+                    <label>Regular Price (£)</label>
                     <input
                       className="gc-input"
                       type="number"
                       step="0.01"
                       min="0.01"
-                      placeholder="Leave blank if none"
-                      value={editingPrice.loyalty}
+                      required
+                      value={editingPrice.regular}
                       onChange={(e) =>
                         setEditingPrice((prev) =>
-                          prev ? { ...prev, loyalty: e.target.value } : null
+                          prev ? { ...prev, regular: e.target.value } : null
                         )
                       }
                     />
                   </div>
-                )}
-              </div>
+                  {editingPrice.store.hasLoyaltyCard && (
+                    <div className="gc-field">
+                      <label>{editingPrice.store.loyaltyName} Price (£ optional)</label>
+                      <input
+                        className="gc-input"
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        placeholder="Leave blank if none"
+                        value={editingPrice.loyalty}
+                        onChange={(e) =>
+                          setEditingPrice((prev) =>
+                            prev ? { ...prev, loyalty: e.target.value } : null
+                          )
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', marginTop: '1.15rem', flexWrap: 'wrap' }}>
                 <button type="button" className="gc-btn gc-btn-ghost gc-btn-sm" onClick={resetPriceEdit}>
                   <RotateCcw size={14} /> Reset to Daily Feed
@@ -1788,7 +2103,7 @@ export default function GroceryCompare() {
                     Cancel
                   </button>
                   <button type="submit" className="gc-btn gc-btn-primary">
-                    Save Price
+                    Save
                   </button>
                 </div>
               </div>
