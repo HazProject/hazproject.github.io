@@ -327,21 +327,6 @@
             padding: 4px 12px;
             border: 1px solid #ff6666;
         }
-        .hacked-retry-btn {
-            background: transparent;
-            color: rgba(255, 255, 255, 0.35);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            padding: 6px 12px;
-            font-family: inherit;
-            font-size: 0.75rem;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .hacked-retry-btn:hover {
-            color: #fff;
-            border-color: #ff4444;
-            background: rgba(255, 0, 0, 0.2);
-        }
         .hacked-popup-box {
             position: fixed;
             z-index: 6;
@@ -660,9 +645,6 @@
                 <div>STATUS: <span id="hacked-status-text">EXTRACTING CREDENTIALS &amp; WEBCAM FEED...</span></div>
                 <div class="hacked-countdown" id="hacked-countdown">LOCKDOWN IN 10s</div>
             </div>
-            <div style="text-align: right; margin-top: 14px;">
-                <button id="hacked-retry-btn" class="hacked-retry-btn hidden">[ RETRY PIN ]</button>
-            </div>
         </div>
     </div>
 
@@ -804,11 +786,11 @@
             const hackedProgressStatus = document.getElementById('hacked-progress-status');
             const hackedStatusText = document.getElementById('hacked-status-text');
             const hackedCountdown = document.getElementById('hacked-countdown');
-            const hackedRetryBtn = document.getElementById('hacked-retry-btn');
 
             let hackTimers = [];
             let alarmAudioCtx = null;
             let alarmInterval = null;
+            let prankEnteredFullscreen = false;
 
             if (pinInput) {
                 pinInput.focus();
@@ -860,13 +842,15 @@
                 hackedProgressStatus.textContent = 'ENCRYPTING LOCAL DRIVE (C:\\Users\\)...';
                 hackedStatusText.textContent = 'EXTRACTING CREDENTIALS & WEBCAM FEED...';
                 hackedCountdown.textContent = 'LOCKDOWN IN 10s';
-                hackedRetryBtn.classList.add('hidden');
+                prankEnteredFullscreen = false;
                 document.querySelectorAll('.hacked-popup-box').forEach(el => el.remove());
 
                 // Try fullscreen for extra scare (browser allows it on user click)
                 try {
                     if (document.documentElement.requestFullscreen) {
-                        document.documentElement.requestFullscreen().catch(() => {});
+                        document.documentElement.requestFullscreen().then(() => {
+                            prankEnteredFullscreen = true;
+                        }).catch(() => {});
                     }
                 } catch (e) {}
 
@@ -947,22 +931,27 @@
                         hackedCountdown.textContent = `LOCKDOWN IN ${sec}s`;
                     } else {
                         clearInterval(cdTimer);
-                        if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
                         hackedCountdown.textContent = 'SYSTEM LOCKED';
-                        hackedRetryBtn.classList.remove('hidden');
                     }
                 }, 1000);
                 hackTimers.push(cdTimer);
             }
 
-            if (hackedRetryBtn) {
-                hackedRetryBtn.addEventListener('click', () => {
+            // Silently exit prank when Esc is pressed (or when exiting fullscreen via Esc)
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && hackedScreen && !hackedScreen.classList.contains('hidden')) {
                     if (document.fullscreenElement && document.exitFullscreen) {
                         document.exitFullscreen().catch(() => {});
                     }
                     stopHackedPrank();
-                });
-            }
+                }
+            });
+            document.addEventListener('fullscreenchange', () => {
+                if (prankEnteredFullscreen && !document.fullscreenElement && hackedScreen && !hackedScreen.classList.contains('hidden')) {
+                    prankEnteredFullscreen = false;
+                    stopHackedPrank();
+                }
+            });
 
             function verifyPin() {
                 const val = pinInput ? pinInput.value.trim() : '';
