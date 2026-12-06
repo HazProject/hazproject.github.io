@@ -181,6 +181,189 @@
             margin-top: 4px;
         }
 
+        /* ── Fake Hacked Screen Prank Overlay ── */
+        .hacked-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 999999;
+            background: #050000;
+            color: #ff1e1e;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            animation: hackedBgFlash 0.6s infinite alternate, hackedShake 0.18s infinite;
+        }
+        .hacked-overlay::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.25) 0px,
+                rgba(0, 0, 0, 0.25) 2px,
+                transparent 2px,
+                transparent 4px
+            );
+            pointer-events: none;
+            z-index: 2;
+        }
+        @keyframes hackedBgFlash {
+            0% { background-color: #050000; }
+            100% { background-color: #1f0000; }
+        }
+        @keyframes hackedShake {
+            0% { transform: translate(0, 0); }
+            25% { transform: translate(-2px, 1px); }
+            50% { transform: translate(2px, -2px); }
+            75% { transform: translate(-1px, 2px); }
+            100% { transform: translate(1px, -1px); }
+        }
+        @keyframes glitchSkew {
+            0% { transform: skew(0deg); text-shadow: 3px 0 #00ff41, -3px 0 #ff003c; }
+            20% { transform: skew(-4deg); text-shadow: -3px 0 #00ff41, 3px 0 #ff003c; }
+            40% { transform: skew(3deg); text-shadow: 2px 0 #ff003c, -2px 0 #00ffff; }
+            60% { transform: skew(0deg); text-shadow: 3px 0 #ff003c, -3px 0 #00ff41; }
+            100% { transform: skew(0deg); text-shadow: 2px 0 #00ff41, -2px 0 #ff003c; }
+        }
+        .hacked-content {
+            position: relative;
+            z-index: 5;
+            max-width: 780px;
+            width: 100%;
+            border: 2px solid #ff1e1e;
+            background: rgba(8, 0, 0, 0.92);
+            box-shadow: 0 0 60px rgba(255, 0, 0, 0.6), inset 0 0 30px rgba(255, 0, 0, 0.25);
+            padding: 28px;
+        }
+        .hacked-header {
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 30, 30, 0.5);
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+        }
+        .hacked-skull {
+            font-size: 3.2rem;
+            line-height: 1;
+            margin-bottom: 8px;
+            animation: glitchSkew 0.4s infinite;
+        }
+        .hacked-title {
+            font-size: clamp(1.3rem, 3.5vw, 2.1rem);
+            font-weight: 900;
+            color: #ff2222;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            animation: glitchSkew 0.35s infinite;
+        }
+        .hacked-subtitle {
+            color: #ff9999;
+            font-size: 0.95rem;
+            margin-top: 6px;
+            font-weight: 700;
+        }
+        .hacked-terminal {
+            background: #000;
+            border: 1px solid #ff1e1e;
+            padding: 14px;
+            height: 240px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+            line-height: 1.55;
+            color: #00ff41;
+            text-align: left;
+            margin-bottom: 16px;
+            scrollbar-width: none;
+        }
+        .hacked-terminal .err-line { color: #ff2e2e; font-weight: 700; }
+        .hacked-terminal .warn-line { color: #ffcc00; font-weight: 700; }
+        .hacked-progress-wrap {
+            margin-bottom: 16px;
+        }
+        .hacked-progress-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: #ff4444;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .hacked-progress-bar {
+            width: 100%;
+            height: 18px;
+            background: #1a0000;
+            border: 1px solid #ff1e1e;
+            overflow: hidden;
+        }
+        .hacked-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: repeating-linear-gradient(
+                -45deg,
+                #ff0000,
+                #ff0000 10px,
+                #990000 10px,
+                #990000 20px
+            );
+            transition: width 0.25s linear;
+        }
+        .hacked-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 0.9rem;
+            color: #ff5555;
+            font-weight: 700;
+        }
+        .hacked-countdown {
+            font-size: 1.2rem;
+            color: #fff;
+            background: #cc0000;
+            padding: 4px 12px;
+            border: 1px solid #ff6666;
+        }
+        .hacked-retry-btn {
+            background: transparent;
+            color: rgba(255, 255, 255, 0.35);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 6px 12px;
+            font-family: inherit;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .hacked-retry-btn:hover {
+            color: #fff;
+            border-color: #ff4444;
+            background: rgba(255, 0, 0, 0.2);
+        }
+        .hacked-popup-box {
+            position: fixed;
+            z-index: 6;
+            background: #110000;
+            border: 2px solid #ff0000;
+            box-shadow: 0 0 25px rgba(255, 0, 0, 0.7);
+            padding: 12px 16px;
+            color: #ff3333;
+            font-size: 0.8rem;
+            font-weight: 700;
+            max-width: 280px;
+            pointer-events: none;
+        }
+        .hacked-popup-title {
+            background: #cc0000;
+            color: #fff;
+            padding: 3px 8px;
+            margin: -12px -16px 8px -16px;
+            font-size: 0.75rem;
+            letter-spacing: 1px;
+        }
+
         /* ── Background orbs ── */
         .mesh-gradient {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
@@ -443,16 +626,42 @@
                 <i data-lucide="triangle-alert" style="width: 44px; height: 44px;"></i>
             </div>
             <div class="modal-title">AMARAN / WARNING</div>
-            <div class="modal-warning-text" style="font-weight: 500; font-size: 1.05rem; line-height: 1.7; text-align: left;">
-                <strong style="display: block; font-size: 1.25rem; color: #ff5555; margin-bottom: 8px;">DIKUNCI SEMENTARA.</strong>
-                Tool ini perlukan data terkini untuk berfungsi. Tiada data, tiada jawapan. Sila update data dulu ya, jangan malas.<br><br>
-                Terima kasih!
+            <div class="modal-warning-text" style="font-weight: 700; font-size: 1.2rem; line-height: 1.6; text-align: center;">
+                No need to use this, why bother? Manual lah!
             </div>
             <div class="pin-step">
                 <div class="pin-label">Sila masukkan PIN 4 digit untuk teruskan:</div>
                 <input type="password" id="modal-pin-input" class="pin-input" maxlength="4" placeholder="••••" autocomplete="off" />
                 <div id="pin-error-msg" class="pin-error"></div>
                 <button id="pin-submit-btn" class="pin-submit-btn">Unlock Sorter</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fake Hacked Screen Prank Overlay -->
+    <div id="hacked-screen" class="hacked-overlay hidden">
+        <div class="hacked-content">
+            <div class="hacked-header">
+                <div class="hacked-skull">☠️</div>
+                <div class="hacked-title">CRITICAL SYSTEM BREACH DETECTED</div>
+                <div class="hacked-subtitle">UNAUTHORIZED ACCESS ATTEMPT — REMOTE KERNEL TAKEOVER ACTIVE</div>
+            </div>
+            <div id="hacked-terminal" class="hacked-terminal"></div>
+            <div class="hacked-progress-wrap">
+                <div class="hacked-progress-label">
+                    <span id="hacked-progress-status">ENCRYPTING LOCAL DRIVE (C:\Users\)...</span>
+                    <span id="hacked-progress-pct">0%</span>
+                </div>
+                <div class="hacked-progress-bar">
+                    <div id="hacked-progress-fill" class="hacked-progress-fill"></div>
+                </div>
+            </div>
+            <div class="hacked-footer">
+                <div>STATUS: <span id="hacked-status-text">EXTRACTING CREDENTIALS &amp; WEBCAM FEED...</span></div>
+                <div class="hacked-countdown" id="hacked-countdown">LOCKDOWN IN 10s</div>
+            </div>
+            <div style="text-align: right; margin-top: 14px;">
+                <button id="hacked-retry-btn" class="hacked-retry-btn hidden">[ RETRY PIN ]</button>
             </div>
         </div>
     </div>
@@ -588,21 +797,179 @@
             const pinInput = document.getElementById('modal-pin-input');
             const pinSubmitBtn = document.getElementById('pin-submit-btn');
             const pinErrorMsg = document.getElementById('pin-error-msg');
+            const hackedScreen = document.getElementById('hacked-screen');
+            const hackedTerminal = document.getElementById('hacked-terminal');
+            const hackedProgressFill = document.getElementById('hacked-progress-fill');
+            const hackedProgressPct = document.getElementById('hacked-progress-pct');
+            const hackedProgressStatus = document.getElementById('hacked-progress-status');
+            const hackedStatusText = document.getElementById('hacked-status-text');
+            const hackedCountdown = document.getElementById('hacked-countdown');
+            const hackedRetryBtn = document.getElementById('hacked-retry-btn');
+
+            let hackTimers = [];
+            let alarmAudioCtx = null;
+            let alarmInterval = null;
 
             if (pinInput) {
                 pinInput.focus();
             }
 
+            function playAlarmBeep() {
+                try {
+                    if (!alarmAudioCtx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) alarmAudioCtx = new AudioCtx();
+                    }
+                    if (!alarmAudioCtx) return;
+                    if (alarmAudioCtx.state === 'suspended') alarmAudioCtx.resume();
+                    const osc = alarmAudioCtx.createOscillator();
+                    const gain = alarmAudioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(880, alarmAudioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(220, alarmAudioCtx.currentTime + 0.22);
+                    gain.gain.setValueAtTime(0.12, alarmAudioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, alarmAudioCtx.currentTime + 0.25);
+                    osc.connect(gain);
+                    gain.connect(alarmAudioCtx.destination);
+                    osc.start();
+                    osc.stop(alarmAudioCtx.currentTime + 0.25);
+                } catch (e) {}
+            }
+
+            function stopHackedPrank() {
+                hackTimers.forEach(t => clearTimeout(t));
+                hackTimers = [];
+                if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
+                document.querySelectorAll('.hacked-popup-box').forEach(el => el.remove());
+                if (hackedScreen) hackedScreen.classList.add('hidden');
+                if (warningModal) warningModal.classList.remove('hidden');
+                if (pinErrorMsg) pinErrorMsg.textContent = 'ACCESS DENIED. WRONG PIN!';
+                if (pinInput) {
+                    pinInput.value = '';
+                    pinInput.focus();
+                }
+            }
+
+            function triggerHackedPrank() {
+                if (!hackedScreen || !hackedTerminal) return;
+                if (warningModal) warningModal.classList.add('hidden');
+                hackedScreen.classList.remove('hidden');
+                hackedTerminal.innerHTML = '';
+                hackedProgressFill.style.width = '0%';
+                hackedProgressPct.textContent = '0%';
+                hackedProgressStatus.textContent = 'ENCRYPTING LOCAL DRIVE (C:\\Users\\)...';
+                hackedStatusText.textContent = 'EXTRACTING CREDENTIALS & WEBCAM FEED...';
+                hackedCountdown.textContent = 'LOCKDOWN IN 10s';
+                hackedRetryBtn.classList.add('hidden');
+                document.querySelectorAll('.hacked-popup-box').forEach(el => el.remove());
+
+                // Try fullscreen for extra scare (browser allows it on user click)
+                try {
+                    if (document.documentElement.requestFullscreen) {
+                        document.documentElement.requestFullscreen().catch(() => {});
+                    }
+                } catch (e) {}
+
+                playAlarmBeep();
+                alarmInterval = setInterval(playAlarmBeep, 900);
+
+                const platform = navigator.platform || 'Win64';
+                const res = `${window.screen.width}x${window.screen.height}`;
+                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kuala_Lumpur';
+                const cores = navigator.hardwareConcurrency || 8;
+                const fakeIp = `192.168.${Math.floor(Math.random()*200)+10}.${Math.floor(Math.random()*240)+10}`;
+
+                const logLines = [
+                    { text: '[CRITICAL] INTRUSION ALERT: INVALID PIN ENTERED', cls: 'err-line' },
+                    { text: `[*] TARGET HOST IDENTIFIED: ${platform} | CPU CORES: ${cores} | RES: ${res}`, cls: '' },
+                    { text: `[*] LOCAL NETWORK NODE: ${fakeIp} | TZ: ${tz}`, cls: '' },
+                    { text: '[!] BYPASSING WINDOWS DEFENDER & FIREWALL... [SUCCESS]', cls: 'warn-line' },
+                    { text: '[!] INJECTING REMOTE PAYLOAD -> C:\\Windows\\System32\\svchost.exe', cls: 'err-line' },
+                    { text: '[*] MOUNTING C:\\Users\\Desktop\\ & Documents\\...', cls: '' },
+                    { text: '[*] DUMPING CHROME / EDGE SAVED PASSWORDS & COOKIES...', cls: 'warn-line' },
+                    { text: '[!] WEBCAM & MICROPHONE OVERRIDE: RECORDING ACTIVE [LED DISABLED]', cls: 'err-line' },
+                    { text: '[*] UPLOADING ARCHIVE TO REMOTE C2 SERVER (45.83.221.14)...', cls: '' },
+                    { text: '[CRITICAL] MASTER BOOT RECORD (MBR) MODIFICATION QUEUED', cls: 'err-line' },
+                    { text: '[!] DO NOT TURN OFF YOUR COMPUTER — DATA CORRUPTION IMMINENT', cls: 'err-line' },
+                    { text: '[*] ALL ACCESS LOGGED. OWNER HAS BEEN NOTIFIED.', cls: 'warn-line' }
+                ];
+
+                logLines.forEach((line, idx) => {
+                    const t = setTimeout(() => {
+                        const div = document.createElement('div');
+                        if (line.cls) div.className = line.cls;
+                        div.textContent = line.text;
+                        hackedTerminal.appendChild(div);
+                        hackedTerminal.scrollTop = hackedTerminal.scrollHeight;
+                    }, idx * 650);
+                    hackTimers.push(t);
+                });
+
+                // Fake progress bar
+                let pct = 0;
+                const progTimer = setInterval(() => {
+                    pct = Math.min(100, pct + Math.floor(Math.random() * 9) + 4);
+                    hackedProgressFill.style.width = pct + '%';
+                    hackedProgressPct.textContent = pct + '%';
+                    if (pct >= 100) {
+                        clearInterval(progTimer);
+                        hackedProgressStatus.textContent = 'SYSTEM FILES LOCKED — PAYLOAD COMPLETE';
+                        hackedStatusText.textContent = 'PC COMPROMISED — UNAUTHORIZED USER';
+                    }
+                }, 420);
+                hackTimers.push(progTimer);
+
+                // Fake floating alert boxes
+                const popups = [
+                    { title: 'cmd.exe — SYSTEM32', msg: 'Deleting shadow copies... vssadmin delete shadows /all', top: '12%', left: '6%' },
+                    { title: 'SECURITY ALERT', msg: 'Trojan:Win32/HazLock!ml detected. Firewall disabled.', top: '16%', right: '6%' },
+                    { title: 'CAM_CAPTURE.EXE', msg: 'Snapshot saved -> intruder_cam_01.jpg', bottom: '12%', left: '8%' }
+                ];
+                popups.forEach((p, idx) => {
+                    const t = setTimeout(() => {
+                        const box = document.createElement('div');
+                        box.className = 'hacked-popup-box';
+                        if (p.top) box.style.top = p.top;
+                        if (p.bottom) box.style.bottom = p.bottom;
+                        if (p.left) box.style.left = p.left;
+                        if (p.right) box.style.right = p.right;
+                        box.innerHTML = `<div class="hacked-popup-title">${p.title}</div><div>${p.msg}</div>`;
+                        hackedScreen.appendChild(box);
+                    }, 1800 + idx * 1700);
+                    hackTimers.push(t);
+                });
+
+                // Countdown
+                let sec = 10;
+                const cdTimer = setInterval(() => {
+                    sec--;
+                    if (sec > 0) {
+                        hackedCountdown.textContent = `LOCKDOWN IN ${sec}s`;
+                    } else {
+                        clearInterval(cdTimer);
+                        if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
+                        hackedCountdown.textContent = 'SYSTEM LOCKED';
+                        hackedRetryBtn.classList.remove('hidden');
+                    }
+                }, 1000);
+                hackTimers.push(cdTimer);
+            }
+
+            if (hackedRetryBtn) {
+                hackedRetryBtn.addEventListener('click', () => {
+                    if (document.fullscreenElement && document.exitFullscreen) {
+                        document.exitFullscreen().catch(() => {});
+                    }
+                    stopHackedPrank();
+                });
+            }
+
             function verifyPin() {
                 const val = pinInput ? pinInput.value.trim() : '';
-                if (val === '0406') {
+                if (val === '5060') {
                     if (warningModal) warningModal.classList.add('hidden');
                 } else {
-                    if (pinErrorMsg) pinErrorMsg.textContent = 'PIN Salah! Sila cuba lagi.';
-                    if (pinInput) {
-                        pinInput.value = '';
-                        pinInput.focus();
-                    }
+                    triggerHackedPrank();
                 }
             }
 
