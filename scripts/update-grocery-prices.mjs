@@ -1368,15 +1368,53 @@ const BASELINE_PRODUCTS = [
 ];
 
 /**
- * Fetches a real, open-licensed product packshot from Open Food Facts UK.
+ * Fetches official 640x640 studio-quality UK product packshot from Sainsbury's public catalog.
+ */
+async function fetchStudioPackshot(query) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const url = `https://www.sainsburys.co.uk/groceries-api/gol-services/product/v1/product?filter[keyword]=${encodeURIComponent(
+      query
+    )}&page_number=1&page_size=3`;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        Accept: 'application/json',
+      },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const first = data?.products?.[0];
+    const img = first?.image;
+    if (!img || !img.startsWith('https://')) return null;
+
+    // Upgrade `/gol/{id}/image.jpg` -> `/gol/{id}/1/640x640.jpg` for crisp HD studio quality
+    const hdUrl = img.replace(/\/image\.jpg(\?.*)?$/i, '/1/640x640.jpg');
+    try {
+      const head = await fetch(hdUrl, { method: 'HEAD' });
+      if (head.ok) return hdUrl;
+    } catch {
+      // fall back to standard image.jpg
+    }
+    return img;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fallback: fetches high-res (.400.jpg) product photo from Open Food Facts.
  */
 async function fetchOpenFoodFactsImage(query) {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const timer = setTimeout(() => controller.abort(), 7000);
     const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
       query
-    )}&search_simple=1&action=process&json=1&page_size=5&fields=product_name,image_front_small_url,image_front_url`;
+    )}&search_simple=1&action=process&json=1&page_size=5&fields=product_name,image_front_url,image_front_small_url`;
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
@@ -1389,9 +1427,9 @@ async function fetchOpenFoodFactsImage(query) {
     const data = await res.json();
     const products = data?.products || [];
     for (const p of products) {
-      const img = p.image_front_small_url || p.image_front_url;
+      const img = p.image_front_url || p.image_front_small_url;
       if (img && img.startsWith('https://')) {
-        return img;
+        return img.replace(/\.200\.jpg$/i, '.400.jpg');
       }
     }
     return null;
@@ -1499,15 +1537,26 @@ async function main() {
       nextPrices[store.id] = entry;
     }
 
-    // Preserve cached imageUrl, or fetch from Open Food Facts UK if requested/missing
-    let imageUrl = prevItem?.imageUrl || null;
-    if (!imageUrl && fetchImages && (item.offQuery || item.isBranded)) {
-      imageUrl = await fetchOpenFoodFactsImage(item.offQuery || item.searchQuery);
+    // Refresh or preserve high-res studio packshot imageUrl
+    const forceStudioImages = process.env.FORCE_STUDIO_IMAGES === '1';
+    let imageUrl = forceStudioImages ? null : prevItem?.imageUrl || null;
+
+    if (!imageUrl && (fetchImages || forceStudioImages)) {
+      const isOtherStoreExclusive = Boolean(item.isExclusive && !item.prices.sainsburys);
+      if (!isOtherStoreExclusive) {
+        imageUrl = await fetchStudioPackshot(item.searchQuery);
+      }
+      if (!imageUrl && (item.offQuery || item.isBranded)) {
+        imageUrl = await fetchOpenFoodFactsImage(item.offQuery || item.searchQuery);
+      }
       if (imageUrl) {
         imagesFoundCount++;
-        console.log(`  [img] ${item.name} -> ${imageUrl}`);
+        console.log(`  [HD img] ${item.name} -> ${imageUrl}`);
       }
     } else if (imageUrl) {
+      if (imageUrl.endsWith('.200.jpg')) {
+        imageUrl = imageUrl.replace(/\.200\.jpg$/i, '.400.jpg');
+      }
       imagesFoundCount++;
     }
 

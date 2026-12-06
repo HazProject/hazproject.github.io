@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "currency": "GBP",
   "symbol": "£",
-  "lastUpdated": "2026-12-06T03:52:34.578Z",
+  "lastUpdated": "2026-12-06T04:08:07.001Z",
   "updateSchedule": "Daily 06:00 UK (GitHub Actions)",
   "liveSyncedItems": 0,
   "stores": [
@@ -109,7 +109,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/574/090/040/2751/front_en.3.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8161416/1/640x640.jpg"
     },
     {
       "id": "cathedral-city-350g",
@@ -148,7 +148,8 @@
           "loyalty": 3.25,
           "loyaltyTag": "myWaitrose"
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7511786/1/640x640.jpg"
     },
     {
       "id": "alpro-oat-1l",
@@ -188,7 +189,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/541/118/813/2110/front_en.78.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7996494/1/640x640.jpg"
     },
     {
       "id": "muller-corner-6pk",
@@ -227,7 +228,8 @@
         "waitrose": {
           "regular": 3.75
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/6923279/1/640x640.jpg"
     },
     {
       "id": "warburtons-800g",
@@ -266,7 +268,8 @@
         "waitrose": {
           "regular": 1.5
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/2256481/1/640x640.jpg"
     },
     {
       "id": "hovis-soft-white-800g",
@@ -304,7 +307,7 @@
           "regular": 1.45
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/501/000/300/0131/front_en.95.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/3067161/1/640x640.jpg"
     },
     {
       "id": "heinz-beans-4pk",
@@ -350,7 +353,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/500/015/702/4671/front_en.459.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/6680050/1/640x640.jpg"
     },
     {
       "id": "heinz-ketchup-460g",
@@ -390,7 +393,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/871/570/040/7760/front_en.141.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/6310606/1/640x640.jpg"
     },
     {
       "id": "hellmanns-mayo-400g",
@@ -430,7 +433,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/872/270/047/9475/front_en.80.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/2007571/1/640x640.jpg"
     },
     {
       "id": "dolmio-sauce-500g",
@@ -469,7 +472,8 @@
           "loyalty": 1.95,
           "loyaltyTag": "myWaitrose"
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/1327229/1/640x640.jpg"
     },
     {
       "id": "tilda-basmati-1kg",
@@ -505,7 +509,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/501/115/788/8101/front_en.94.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/2626697/1/640x640.jpg"
     },
     {
       "id": "nutella-350g",
@@ -545,7 +549,7 @@
           "regular": 3.5
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/301/762/042/5035/front_en.583.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8036733/1/640x640.jpg"
     },
     {
       "id": "marmite-250g",
@@ -581,7 +585,7 @@
           "regular": 3.7
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/000/005/018/4453/front_en.126.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/2021713/1/640x640.jpg"
     },
     {
       "id": "weetabix-24pk",
@@ -629,7 +633,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/501/002/900/0023/front_en.121.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/2060859/1/640x640.jpg"
     },
     {
       "id": "kelloggs-crunchy-nut-500g",
@@ -669,7 +673,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/505/931/903/2931/front_en.10.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8151211/1/640x640.jpg"
     },
     {
       "id": "walkers-6pk",
@@ -713,7 +717,7 @@
           "regular": 2.15
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/500/032/837/6677/front_en.41.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8237642/1/640x640.jpg"
     },
     {
       "id": "pringles-original-185g",
@@ -759,7 +763,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/505/399/015/6009/front_fr.288.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8257871/1/640x640.jpg"
     },
     {
       "id": "cadbury-dairy-milk-180g",
@@ -803,7 +807,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/762/220/233/4009/front_en.9.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/2011547/1/640x640.jpg"
     },
     {
       "id": "mcvities-digestives-360g",
@@ -845,7 +849,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/500/016/819/4189/front_en.70.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8257809/1/640x640.jpg"
     },
     {
       "id": "lindt-chocolate-100g",
@@ -885,7 +889,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/304/692/002/8363/front_en.500.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/2681344/1/640x640.jpg"
     },
     {
       "id": "yorkshire-tea-80",
@@ -930,7 +934,8 @@
           "loyalty": 2.95,
           "loyaltyTag": "myWaitrose"
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/2668789/1/640x640.jpg"
     },
     {
       "id": "nescafe-gold-200g",
@@ -970,7 +975,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/761/303/607/7514/front_en.50.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/2035475/1/640x640.jpg"
     },
     {
       "id": "tropicana-orange-900ml",
@@ -1010,7 +1015,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/502/231/372/9824/front_en.82.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/2537443/1/640x640.jpg"
     },
     {
       "id": "innocent-smoothie-750ml",
@@ -1050,7 +1055,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/503/886/232/0108/front_en.34.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7485206/1/640x640.jpg"
     },
     {
       "id": "coca-cola-8pk",
@@ -1096,7 +1101,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/544/900/066/9902/front_en.13.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7517158/1/640x640.jpg"
     },
     {
       "id": "pepsi-max-8pk",
@@ -1140,7 +1145,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/350/211/000/9357/front_en.101.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8096054/1/640x640.jpg"
     },
     {
       "id": "mccain-chips-1kg",
@@ -1179,7 +1184,8 @@
           "loyalty": 3,
           "loyaltyTag": "myWaitrose"
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8014458/1/640x640.jpg"
     },
     {
       "id": "birds-eye-fish-fingers-10pk",
@@ -1219,7 +1225,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/500/011/611/1947/front_en.32.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7840805/1/640x640.jpg"
     },
     {
       "id": "ben-jerrys-465ml",
@@ -1259,7 +1265,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/871/132/762/6386/front_en.65.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/3449370/1/640x640.jpg"
     },
     {
       "id": "toilet-roll-9pk",
@@ -1303,7 +1309,8 @@
           "loyalty": 5.25,
           "loyaltyTag": "myWaitrose"
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8119516/1/640x640.jpg"
     },
     {
       "id": "laundry-pods-30",
@@ -1343,7 +1350,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/000/002/015/2529/front_en.3.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8236636/1/640x640.jpg"
     },
     {
       "id": "fairy-liquid-900ml",
@@ -1391,7 +1398,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/800/654/099/4511/front_en.7.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7903699/1/640x640.jpg"
     },
     {
       "id": "kitchen-roll-4pk",
@@ -1427,7 +1434,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/732/254/091/0728/front_en.6.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7858725/1/640x640.jpg"
     },
     {
       "id": "dishwasher-tabs-40",
@@ -1462,7 +1469,8 @@
           "loyalty": 7,
           "loyaltyTag": "myWaitrose"
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8152675/1/640x640.jpg"
     },
     {
       "id": "shower-gel-500ml",
@@ -1502,7 +1510,7 @@
           "loyaltyTag": "myWaitrose"
         }
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/871/716/374/2839/front_en.4.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8187645/1/640x640.jpg"
     },
     {
       "id": "aldi-norpak-500g",
@@ -1576,7 +1584,8 @@
         "aldi": null,
         "lidl": null,
         "waitrose": null
-      }
+      },
+      "imageUrl": "https://images.openfoodfacts.org/images/products/505/951/272/8747/front_en.4.400.jpg"
     },
     {
       "id": "waitrose-duchy-milk",
@@ -1600,8 +1609,7 @@
           "loyalty": 1.5,
           "loyaltyTag": "myWaitrose"
         }
-      },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/500/016/925/2086/front_en.3.200.jpg"
+      }
     },
     {
       "id": "sainsburys-ttd-sausages",
@@ -1626,7 +1634,7 @@
         "lidl": null,
         "waitrose": null
       },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/116/7351/front_en.17.200.jpg"
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/6023856/1/640x640.jpg"
     },
     {
       "id": "asda-extra-special-pizza",
@@ -1650,8 +1658,7 @@
         "aldi": null,
         "lidl": null,
         "waitrose": null
-      },
-      "imageUrl": "https://images.openfoodfacts.org/images/products/506/308/930/7984/front_en.15.200.jpg"
+      }
     },
     {
       "id": "milk-4pt",
@@ -1686,7 +1693,8 @@
         "waitrose": {
           "regular": 1.65
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/357937/1/640x640.jpg"
     },
     {
       "id": "eggs-12",
@@ -1727,7 +1735,8 @@
         "waitrose": {
           "regular": 3.25
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/6468901/1/640x640.jpg"
     },
     {
       "id": "butter-250g",
@@ -1768,7 +1777,8 @@
           "loyalty": 1.95,
           "loyaltyTag": "myWaitrose"
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/1304/1/640x640.jpg"
     },
     {
       "id": "cheddar-400g",
@@ -1811,7 +1821,8 @@
         "waitrose": {
           "regular": 3.5
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7178868/1/640x640.jpg"
     },
     {
       "id": "greek-yogurt-500g",
@@ -1850,7 +1861,8 @@
           "loyalty": 1.25,
           "loyaltyTag": "myWaitrose"
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/6325944/1/640x640.jpg"
     },
     {
       "id": "bananas-5pk",
@@ -1883,7 +1895,8 @@
         "waitrose": {
           "regular": 0.95
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7428228/1/640x640.jpg"
     },
     {
       "id": "apples-6pk",
@@ -1924,7 +1937,8 @@
         "waitrose": {
           "regular": 2.15
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/1244885/1/640x640.jpg"
     },
     {
       "id": "potatoes-2kg",
@@ -1959,7 +1973,8 @@
         "waitrose": {
           "regular": 1.95
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/6001313/1/640x640.jpg"
     },
     {
       "id": "broccoli-350g",
@@ -1992,7 +2007,8 @@
         "waitrose": {
           "regular": 1.1
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8233508/1/640x640.jpg"
     },
     {
       "id": "carrots-1kg",
@@ -2025,7 +2041,8 @@
         "waitrose": {
           "regular": 0.9
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/6002373/1/640x640.jpg"
     },
     {
       "id": "tomatoes-6pk",
@@ -2058,7 +2075,8 @@
         "waitrose": {
           "regular": 1.4
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7346958/1/640x640.jpg"
     },
     {
       "id": "avocados-2pk",
@@ -2101,7 +2119,8 @@
           "loyalty": 1.75,
           "loyaltyTag": "myWaitrose"
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/6834746/1/640x640.jpg"
     },
     {
       "id": "chicken-breast-650g",
@@ -2142,7 +2161,8 @@
         "waitrose": {
           "regular": 5.5
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7977681/1/640x640.jpg"
     },
     {
       "id": "beef-mince-500g",
@@ -2181,7 +2201,8 @@
         "waitrose": {
           "regular": 4.4
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7975431/1/640x640.jpg"
     },
     {
       "id": "salmon-fillets-240g",
@@ -2226,7 +2247,8 @@
           "loyalty": 4.25,
           "loyaltyTag": "myWaitrose"
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8165185/1/640x640.jpg"
     },
     {
       "id": "bacon-300g",
@@ -2265,7 +2287,8 @@
         "waitrose": {
           "regular": 3.1
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/8123900/1/640x640.jpg"
     },
     {
       "id": "bread-800g",
@@ -2298,7 +2321,8 @@
         "waitrose": {
           "regular": 1.15
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/3236048/1/640x640.jpg"
     },
     {
       "id": "wraps-8pk",
@@ -2331,7 +2355,8 @@
         "waitrose": {
           "regular": 1.5
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7522490/1/640x640.jpg"
     },
     {
       "id": "penne-pasta-500g",
@@ -2364,7 +2389,8 @@
         "waitrose": {
           "regular": 1.05
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/6372340/1/640x640.jpg"
     },
     {
       "id": "chopped-tomatoes-400g",
@@ -2397,7 +2423,8 @@
         "waitrose": {
           "regular": 0.7
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7931400/1/640x640.jpg"
     },
     {
       "id": "olive-oil-500ml",
@@ -2438,7 +2465,8 @@
           "loyalty": 5.25,
           "loyaltyTag": "myWaitrose"
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/7904968/1/640x640.jpg"
     },
     {
       "id": "porridge-oats-1kg",
@@ -2471,7 +2499,8 @@
         "waitrose": {
           "regular": 1.35
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/6439/1/640x640.jpg"
     },
     {
       "id": "frozen-peas-900g",
@@ -2504,7 +2533,8 @@
         "waitrose": {
           "regular": 1.6
         }
-      }
+      },
+      "imageUrl": "https://assets.sainsburys-groceries.co.uk/gol/31080/1/640x640.jpg"
     }
   ]
 }

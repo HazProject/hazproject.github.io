@@ -277,7 +277,7 @@ const ProductThumb: React.FC<{
 
   return (
     <div
-      className={`gc-product-tile ${variantClass} ${small ? 'gc-product-tile-sm' : ''} ${hasPhoto && onPreview ? 'clickable' : ''}`}
+      className={`gc-product-tile ${variantClass} ${hasPhoto ? 'has-photo' : ''} ${small ? 'gc-product-tile-sm' : ''} ${hasPhoto && onPreview ? 'clickable' : ''}`}
       style={{
         background: `linear-gradient(155deg, ${accent}26 0%, rgba(18, 16, 28, 0.92) 78%)`,
         borderColor: `${accent}55`,
