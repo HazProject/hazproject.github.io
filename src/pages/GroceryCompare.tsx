@@ -1088,6 +1088,17 @@ export default function GroceryCompare() {
           </div>
         </div>
 
+        <div className="gc-disclaimer" role="note">
+          <AlertTriangle size={16} />
+          <span>
+            <strong>Price Accuracy Notice:</strong> Prices shown are estimated daily guide prices
+            and <strong>will not always match actual in-store or checkout prices</strong> due to
+            local branch variations (especially Tesco Express), stock changes, and short-term
+            promotions. Tap any price cell to edit it for your local branch, or verify live prices
+            via the store links in your Order Reference.
+          </span>
+        </div>
+
         {/* Loyalty vs Non-Loyalty Controls */}
         <div className="gc-loyalty-panel">
           <div className="gc-loyalty-top">

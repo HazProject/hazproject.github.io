@@ -207,6 +207,26 @@
   flex-shrink: 0;
 }
 
+.gc-disclaimer {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+  padding: 0.72rem 0.95rem;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: rgba(254, 243, 199, 0.88);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.gc-disclaimer svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #fbbf24;
+}
+
 /* ── Loyalty Bar ── */
 .gc-loyalty-panel {
   margin-top: 1rem;
