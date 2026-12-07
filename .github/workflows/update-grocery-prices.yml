@@ -5,6 +5,11 @@ on:
     # Runs every day at 06:00 UTC (06:00 GMT / 07:00 BST)
     - cron: '0 6 * * *'
   workflow_dispatch:
+    inputs:
+      max_pages:
+        description: 'Pages per topic for Supabase sync (4 = ~10k-15k SKUs, 8 = ~25k-30k SKUs)'
+        required: false
+        default: '4'
 
 permissions:
   contents: write
@@ -21,13 +26,23 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Refresh UK Grocery Prices
+      - name: Sync 10,000-30,000+ UK Products to Supabase (if configured)
+        if: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MAX_PAGES_PER_QUERY: ${{ github.event.inputs.max_pages || '4' }}
+        run: node scripts/sync-grocery-supabase.mjs
+
+      - name: Refresh Static Fallback Feed (when Supabase is not configured)
+        if: ${{ secrets.SUPABASE_URL == '' }}
         env:
           ENABLE_LIVE_FETCH: '1'
           EXPAND_LIVE_CATALOG: '1'
         run: node scripts/update-grocery-prices.mjs
 
-      - name: Commit & push daily price update
+      - name: Commit & push static fallback update (if changed)
+        if: ${{ secrets.SUPABASE_URL == '' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

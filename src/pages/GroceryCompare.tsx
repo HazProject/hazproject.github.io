@@ -25,6 +25,7 @@ import {
   X,
   AlertTriangle,
   Flame,
+  Database,
 } from 'lucide-react';
 import './groceryCompare.css';
 
@@ -208,6 +209,41 @@ const LS_LOYALTY = 'uk_grocery_loyalty_v1';
 const LS_ORDERS = 'uk_grocery_saved_orders_v1';
 const LS_CUSTOM_ITEMS = 'uk_grocery_custom_items_v1';
 const LS_OVERRIDES = 'uk_grocery_price_overrides_v2';
+const LS_SB_URL = 'uk_grocery_supabase_url_v1';
+const LS_SB_KEY = 'uk_grocery_supabase_anon_v1';
+
+const ENV_SB_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || '';
+const ENV_SB_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
+
+interface SupabaseProductRow {
+  id: string;
+  name: string;
+  brand: string;
+  is_branded: boolean;
+  is_exclusive: boolean;
+  category: string;
+  unit: string;
+  emoji: string;
+  search_query: string;
+  image_url: string | null;
+  prices: Record<StoreId, StorePrice | null>;
+}
+
+function mapSupabaseRow(r: SupabaseProductRow): GroceryProduct {
+  return {
+    id: r.id,
+    name: r.name,
+    brand: r.brand,
+    isBranded: r.is_branded,
+    isExclusive: r.is_exclusive,
+    category: r.category,
+    unit: r.unit,
+    emoji: r.emoji,
+    searchQuery: r.search_query || r.name,
+    imageUrl: r.image_url || undefined,
+    prices: r.prices,
+  };
+}
 
 const DEFAULT_LOYALTY: LoyaltyCardsMap = {
   asda: true,
@@ -430,6 +466,24 @@ export default function GroceryCompare() {
     return initial.length > 0 ? initial[0].id : null;
   });
 
+  // Supabase DB connection (for 10,000-30,000+ server-side products)
+  const [sbUrl, setSbUrl] = useState<string>(() =>
+    safeReadLS<string>(LS_SB_URL, ENV_SB_URL) || ENV_SB_URL
+  );
+  const [sbAnonKey, setSbAnonKey] = useState<string>(() =>
+    safeReadLS<string>(LS_SB_KEY, ENV_SB_KEY) || ENV_SB_KEY
+  );
+  const [showDbModal, setShowDbModal] = useState(false);
+  const [sbProducts, setSbProducts] = useState<GroceryProduct[]>([]);
+  const [sbHydratedMap, setSbHydratedMap] = useState<Record<string, GroceryProduct>>({});
+  const [sbTotalCount, setSbTotalCount] = useState<number>(0);
+  const [sbCatalogTotal, setSbCatalogTotal] = useState<number>(0);
+  const [sbLoading, setSbLoading] = useState(false);
+  const [sbPage, setSbPage] = useState(0);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  const isSupabaseActive = Boolean(sbUrl.trim() && sbAnonKey.trim());
+
   // Modals & Toast
   const [toast, setToast] = useState<string | null>(null);
   const [showAddCustom, setShowAddCustom] = useState(false);
@@ -486,10 +540,173 @@ export default function GroceryCompare() {
     localStorage.setItem(LS_OVERRIDES, JSON.stringify(priceOverrides));
   }, [priceOverrides]);
 
+  useEffect(() => {
+    localStorage.setItem(LS_SB_URL, JSON.stringify(sbUrl.trim()));
+  }, [sbUrl]);
+
+  useEffect(() => {
+    localStorage.setItem(LS_SB_KEY, JSON.stringify(sbAnonKey.trim()));
+  }, [sbAnonKey]);
+
+  // Debounce search input for smooth server-side Supabase queries
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 260);
+    return () => clearTimeout(t);
+  }, [search]);
+
   // Reset pagination when browse filters change
   useEffect(() => {
     setVisibleCount(24);
-  }, [search, category, brandFilter, storeFilter, promoOnly, promoStoreFilter, sortBy]);
+    setSbPage(0);
+  }, [debouncedSearch, category, brandFilter, storeFilter, promoOnly, promoStoreFilter, sortBy]);
+
+  // Query Supabase PostgREST for server-side filtered & paginated products
+  const querySupabaseProducts = useCallback(
+    async (pageIdx: number, append: boolean) => {
+      if (!isSupabaseActive) return;
+      const base = sbUrl.trim().replace(/\/+$/, '');
+      const key = sbAnonKey.trim();
+      setSbLoading(true);
+      try {
+        const params = new URLSearchParams();
+        params.set(
+          'select',
+          'id,name,brand,is_branded,is_exclusive,category,unit,emoji,search_query,image_url,prices'
+        );
+        if (category !== 'All') params.set('category', `eq.${category}`);
+        if (brandFilter === 'branded') params.set('is_branded', 'eq.true');
+        if (brandFilter === 'exclusive') params.set('is_exclusive', 'eq.true');
+        if (brandFilter === 'own') params.set('is_branded', 'eq.false');
+        if (promoOnly) {
+          params.set('has_promo', 'eq.true');
+          if (promoStoreFilter !== 'all') {
+            params.set('available_stores', `cs.{${promoStoreFilter}}`);
+          }
+        }
+        if (storeFilter !== 'all' && storeFilter !== 'multi') {
+          params.set('available_stores', `cs.{${storeFilter}}`);
+        }
+        if (debouncedSearch) {
+          const safe = debouncedSearch.replace(/[,()]/g, ' ');
+          params.set('or', `(name.ilike.*${safe}*,brand.ilike.*${safe}*)`);
+        }
+
+        if (sortBy === 'cheapest') params.set('order', 'min_price.asc,name.asc');
+        else if (sortBy === 'loyalty') params.set('order', 'max_loyalty_saving.desc,min_price.asc');
+        else if (sortBy === 'az') params.set('order', 'name.asc');
+        else params.set('order', 'max_loyalty_saving.desc,min_price.asc');
+
+        const PAGE_SIZE = 24;
+        const from = pageIdx * PAGE_SIZE;
+        const to = from + PAGE_SIZE - 1;
+
+        const res = await fetch(`${base}/rest/v1/uk_grocery_products?${params.toString()}`, {
+          headers: {
+            apikey: key,
+            Authorization: `Bearer ${key}`,
+            Range: `${from}-${to}`,
+            Prefer: 'count=exact',
+          },
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = (await res.json()) as SupabaseProductRow[];
+        const mapped = rows.map(mapSupabaseRow);
+
+        const contentRange = res.headers.get('content-range') || '';
+        const totalMatch = contentRange.match(/\/(\d+)$/);
+        if (totalMatch) setSbTotalCount(parseInt(totalMatch[1], 10));
+
+        setSbProducts((prev) => (append ? [...prev, ...mapped] : mapped));
+        setSbHydratedMap((prev) => {
+          const next = { ...prev };
+          for (const p of mapped) next[p.id] = p;
+          return next;
+        });
+        setSbPage(pageIdx);
+      } catch (err) {
+        showToast(
+          `Supabase query failed (${err instanceof Error ? err.message : 'error'}) — check URL & anon key`
+        );
+      } finally {
+        setSbLoading(false);
+        setLoadingFeed(false);
+      }
+    },
+    [
+      isSupabaseActive,
+      sbUrl,
+      sbAnonKey,
+      category,
+      brandFilter,
+      storeFilter,
+      promoOnly,
+      promoStoreFilter,
+      debouncedSearch,
+      sortBy,
+      showToast,
+    ]
+  );
+
+  // Fetch Supabase meta & initial page whenever filters or connection change
+  useEffect(() => {
+    if (!isSupabaseActive) return;
+    querySupabaseProducts(0, false);
+  }, [isSupabaseActive, querySupabaseProducts]);
+
+  useEffect(() => {
+    if (!isSupabaseActive) return;
+    const base = sbUrl.trim().replace(/\/+$/, '');
+    const key = sbAnonKey.trim();
+    fetch(`${base}/rest/v1/uk_grocery_meta?id=eq.main&select=*`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        const meta = rows?.[0];
+        if (meta) {
+          setSbCatalogTotal(Number(meta.total_products) || 0);
+          setFeed((prev) => ({
+            ...prev,
+            lastUpdated: meta.last_updated || prev.lastUpdated,
+            updateSchedule: meta.update_schedule || prev.updateSchedule,
+          }));
+        }
+      })
+      .catch(() => {});
+  }, [isSupabaseActive, sbUrl, sbAnonKey]);
+
+  // Hydrate any cart / saved order IDs from Supabase that aren't currently in memory
+  useEffect(() => {
+    if (!isSupabaseActive) return;
+    const needed = new Set<string>(Object.keys(cart));
+    for (const o of savedOrders) {
+      for (const it of o.items) needed.add(it.productId);
+    }
+    const missingIds = Array.from(needed).filter(
+      (id) => !id.startsWith('custom-') && !sbHydratedMap[id]
+    );
+    if (missingIds.length === 0) return;
+
+    const base = sbUrl.trim().replace(/\/+$/, '');
+    const key = sbAnonKey.trim();
+    const inList = missingIds.slice(0, 100).map((id) => `"${id}"`).join(',');
+    fetch(
+      `${base}/rest/v1/uk_grocery_products?id=in.(${encodeURIComponent(
+        inList
+      )})&select=id,name,brand,is_branded,is_exclusive,category,unit,emoji,search_query,image_url,prices`,
+      { headers: { apikey: key, Authorization: `Bearer ${key}` } }
+    )
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows: SupabaseProductRow[]) => {
+        if (!rows?.length) return;
+        setSbHydratedMap((prev) => {
+          const next = { ...prev };
+          for (const r of rows) next[r.id] = mapSupabaseRow(r);
+          return next;
+        });
+      })
+      .catch(() => {});
+  }, [isSupabaseActive, sbUrl, sbAnonKey, cart, savedOrders, sbHydratedMap]);
 
   // Fetch latest daily JSON feed on mount & manual refresh
   const refreshPrices = useCallback(
@@ -529,10 +746,9 @@ export default function GroceryCompare() {
     return m;
   }, [stores]);
 
-  // Merge feed products + custom products + local price overrides
-  const allProducts = useMemo<GroceryProduct[]>(() => {
-    const merged = [...feed.products, ...customProducts];
-    return merged.map((prod) => {
+  // Merge feed products (or Supabase hydrated products) + custom products + local price overrides
+  const applyOverrides = useCallback(
+    (prod: GroceryProduct): GroceryProduct => {
       const ov = priceOverrides[prod.id];
       if (!ov) return prod;
       const nextPrices = { ...prod.prices };
@@ -552,8 +768,30 @@ export default function GroceryCompare() {
         }
       }
       return { ...prod, prices: nextPrices };
-    });
-  }, [feed.products, customProducts, priceOverrides, storeMap]);
+    },
+    [priceOverrides, storeMap]
+  );
+
+  const allProducts = useMemo<GroceryProduct[]>(() => {
+    const baseList = isSupabaseActive
+      ? Object.values(sbHydratedMap)
+      : feed.products;
+    return [...baseList, ...customProducts].map(applyOverrides);
+  }, [isSupabaseActive, sbHydratedMap, feed.products, customProducts, applyOverrides]);
+
+  const displayProducts = useMemo<GroceryProduct[]>(() => {
+    if (!isSupabaseActive) return [];
+    const customMatching = customProducts
+      .filter((p) => {
+        if (category !== 'All' && p.category !== category) return false;
+        if (debouncedSearch && !p.name.toLowerCase().includes(debouncedSearch.toLowerCase())) {
+          return false;
+        }
+        return true;
+      })
+      .map(applyOverrides);
+    return [...customMatching, ...sbProducts.map(applyOverrides)];
+  }, [isSupabaseActive, sbProducts, customProducts, category, debouncedSearch, applyOverrides]);
 
   const productMap = useMemo(() => {
     const m = new Map<string, GroceryProduct>();
@@ -1169,15 +1407,24 @@ export default function GroceryCompare() {
         <div className="gc-sync-bar">
           <div className="gc-sync-pill" title={feed.updateSchedule}>
             <span className="gc-sync-dot" />
-            <span>Daily Feed: {formatDateTime(feed.lastUpdated)}</span>
+            <span>
+              {isSupabaseActive ? 'Supabase DB' : 'Daily Feed'}: {formatDateTime(feed.lastUpdated)}
+            </span>
           </div>
           <button
-            className="gc-btn gc-btn-sm"
-            onClick={() => refreshPrices(false)}
-            disabled={refreshing}
+            className="gc-btn gc-btn-ghost gc-btn-sm"
+            onClick={() => setShowDbModal(true)}
+            title="Connect Supabase for 30,000+ server-side UK products"
           >
-            <RefreshCw size={14} className={refreshing ? 'gc-spin' : ''} />
-            {refreshing ? 'Updating…' : 'Refresh Prices'}
+            <Database size={14} /> {isSupabaseActive ? 'Supabase ON' : 'Connect Supabase'}
+          </button>
+          <button
+            className="gc-btn gc-btn-sm"
+            onClick={() => (isSupabaseActive ? querySupabaseProducts(0, false) : refreshPrices(false))}
+            disabled={refreshing || sbLoading}
+          >
+            <RefreshCw size={14} className={refreshing || sbLoading ? 'gc-spin' : ''} />
+            {refreshing || sbLoading ? 'Updating…' : 'Refresh Prices'}
           </button>
         </div>
       </div>
@@ -1275,7 +1522,9 @@ export default function GroceryCompare() {
           className={`gc-tab ${activeTab === 'browse' ? 'active' : ''}`}
           onClick={() => setActiveTab('browse')}
         >
-          <Store size={16} /> Catalog ({allProducts.length.toLocaleString()})
+          <Store size={16} /> Catalog (
+          {(isSupabaseActive ? sbCatalogTotal || sbTotalCount : allProducts.length).toLocaleString()}
+          )
         </button>
         <button
           className={`gc-tab ${activeTab === 'cart' ? 'active' : ''}`}
@@ -1404,7 +1653,7 @@ export default function GroceryCompare() {
           </div>
 
           <div className="gc-product-list">
-            {filteredProducts.slice(0, visibleCount).map((product) => {
+            {(isSupabaseActive ? displayProducts : filteredProducts.slice(0, visibleCount)).map((product) => {
               const qty = cart[product.id] || 0;
               const { bestStore, bestPrice, maxLoyaltySaving, availableStores, activePromos } =
                 getProductSummary(product);
@@ -1606,7 +1855,21 @@ export default function GroceryCompare() {
               );
             })}
 
-            {filteredProducts.length > visibleCount && (
+            {isSupabaseActive && sbProducts.length < sbTotalCount && (
+              <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
+                <button
+                  className="gc-btn gc-btn-primary"
+                  disabled={sbLoading}
+                  onClick={() => querySupabaseProducts(sbPage + 1, true)}
+                >
+                  {sbLoading
+                    ? 'Loading more from Supabase…'
+                    : `Load More (${sbProducts.length.toLocaleString()} of ${sbTotalCount.toLocaleString()} matches)`}
+                </button>
+              </div>
+            )}
+
+            {!isSupabaseActive && filteredProducts.length > visibleCount && (
               <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
                 <button
                   className="gc-btn gc-btn-primary"
@@ -1617,14 +1880,14 @@ export default function GroceryCompare() {
               </div>
             )}
 
-            {loadingFeed && allProducts.length === 0 && (
+            {(loadingFeed || sbLoading) && (isSupabaseActive ? displayProducts.length === 0 : allProducts.length === 0) && (
               <div className="gc-empty">
                 <RefreshCw size={28} className="gc-spin" style={{ margin: '0 auto 0.75rem', opacity: 0.7 }} />
                 <p>Loading UK supermarket catalog…</p>
               </div>
             )}
 
-            {!loadingFeed && filteredProducts.length === 0 && (
+            {!loadingFeed && !sbLoading && (isSupabaseActive ? displayProducts.length === 0 : filteredProducts.length === 0) && (
               <div className="gc-empty">
                 <p>No items match your current search/filter.</p>
                 <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center', marginTop: '0.85rem', flexWrap: 'wrap' }}>
@@ -2210,6 +2473,76 @@ export default function GroceryCompare() {
           <button className="gc-btn gc-btn-primary" onClick={() => setActiveTab('cart')}>
             <ShoppingCart size={16} /> Compare All 7 Stores →
           </button>
+        </div>
+      )}
+
+      {/* ── Modal: Supabase Database Connection ── */}
+      {showDbModal && (
+        <div className="gc-modal-backdrop" onClick={() => setShowDbModal(false)}>
+          <div className="gc-modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ color: '#fff', fontSize: '1.08rem', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <Database size={17} color="#34d399" /> Supabase Database (30,000+ Products)
+              </h3>
+              <button className="gc-btn gc-btn-ghost gc-btn-sm" onClick={() => setShowDbModal(false)}>
+                <X size={15} />
+              </button>
+            </div>
+            <p style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.65)', marginTop: '0.5rem', lineHeight: 1.5 }}>
+              Connect your free-tier Supabase project for instant server-side search across
+              10,000–30,000+ UK grocery items synced daily by GitHub Actions. Leave blank to use
+              the built-in 1,600+ item GitHub Pages catalog.
+            </p>
+            <div className="gc-form-grid" style={{ gridTemplateColumns: '1fr' }}>
+              <div className="gc-field">
+                <label>Supabase Project URL</label>
+                <input
+                  className="gc-input"
+                  type="url"
+                  placeholder="https://xxxxxxxxxxxx.supabase.co"
+                  value={sbUrl}
+                  onChange={(e) => setSbUrl(e.target.value)}
+                />
+              </div>
+              <div className="gc-field">
+                <label>Supabase Public Anon Key</label>
+                <input
+                  className="gc-input"
+                  type="text"
+                  placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+                  value={sbAnonKey}
+                  onChange={(e) => setSbAnonKey(e.target.value)}
+                />
+              </div>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', marginTop: '1.15rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="gc-btn gc-btn-ghost gc-btn-sm"
+                onClick={() => {
+                  setSbUrl('');
+                  setSbAnonKey('');
+                  setShowDbModal(false);
+                  showToast('Switched back to built-in GitHub Pages catalog');
+                }}
+              >
+                Disconnect (Use Built-in)
+              </button>
+              <button
+                type="button"
+                className="gc-btn gc-btn-emerald"
+                onClick={() => {
+                  setShowDbModal(false);
+                  if (sbUrl.trim() && sbAnonKey.trim()) {
+                    querySupabaseProducts(0, false);
+                    showToast('Connected to Supabase catalog!');
+                  }
+                }}
+              >
+                <CheckCircle2 size={15} /> Save &amp; Connect
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
