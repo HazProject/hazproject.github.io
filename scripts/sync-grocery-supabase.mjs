@@ -233,16 +233,24 @@ async function fetchAldiPage(query, page) {
   }
 }
 
+function makeSupabaseHeaders(key) {
+  const headers = {
+    apikey: key,
+    'Content-Type': 'application/json',
+    Prefer: 'resolution=merge-duplicates,return=minimal',
+  };
+  // Legacy JWT keys (eyJ...) also use Authorization: Bearer; new sb_secret_ keys use apikey only
+  if (key.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+  return headers;
+}
+
 async function upsertBatch(table, rows) {
   if (rows.length === 0) return;
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {
     method: 'POST',
-    headers: {
-      apikey: SERVICE_KEY,
-      Authorization: `Bearer ${SERVICE_KEY}`,
-      'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates,return=minimal',
-    },
+    headers: makeSupabaseHeaders(SERVICE_KEY),
     body: JSON.stringify(rows),
   });
   if (!res.ok) {

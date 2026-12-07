@@ -229,6 +229,12 @@ interface SupabaseProductRow {
   prices: Record<StoreId, StorePrice | null>;
 }
 
+function sbAuthHeaders(key: string, extra?: Record<string, string>): Record<string, string> {
+  const h: Record<string, string> = { apikey: key, ...(extra || {}) };
+  if (key.startsWith('eyJ')) h.Authorization = `Bearer ${key}`;
+  return h;
+}
+
 function mapSupabaseRow(r: SupabaseProductRow): GroceryProduct {
   return {
     id: r.id,
@@ -601,12 +607,10 @@ export default function GroceryCompare() {
         const to = from + PAGE_SIZE - 1;
 
         const res = await fetch(`${base}/rest/v1/uk_grocery_products?${params.toString()}`, {
-          headers: {
-            apikey: key,
-            Authorization: `Bearer ${key}`,
+          headers: sbAuthHeaders(key, {
             Range: `${from}-${to}`,
             Prefer: 'count=exact',
-          },
+          }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const rows = (await res.json()) as SupabaseProductRow[];
@@ -658,7 +662,7 @@ export default function GroceryCompare() {
     const base = sbUrl.trim().replace(/\/+$/, '');
     const key = sbAnonKey.trim();
     fetch(`${base}/rest/v1/uk_grocery_meta?id=eq.main&select=*`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      headers: sbAuthHeaders(key),
     })
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
@@ -694,7 +698,7 @@ export default function GroceryCompare() {
       `${base}/rest/v1/uk_grocery_products?id=in.(${encodeURIComponent(
         inList
       )})&select=id,name,brand,is_branded,is_exclusive,category,unit,emoji,search_query,image_url,prices`,
-      { headers: { apikey: key, Authorization: `Bearer ${key}` } }
+      { headers: sbAuthHeaders(key) }
     )
       .then((r) => (r.ok ? r.json() : []))
       .then((rows: SupabaseProductRow[]) => {
@@ -2505,11 +2509,11 @@ export default function GroceryCompare() {
                 />
               </div>
               <div className="gc-field">
-                <label>Supabase Public Anon Key</label>
+                <label>Supabase Publishable / Anon Key</label>
                 <input
                   className="gc-input"
                   type="text"
-                  placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
+                  placeholder="sb_publishable_... or eyJhbGciOiJIUzI1NiIsInR5cCI6..."
                   value={sbAnonKey}
                   onChange={(e) => setSbAnonKey(e.target.value)}
                 />
