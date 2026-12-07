@@ -26,7 +26,7 @@ const LOCAL_FEED = path.join(ROOT, 'data', 'uk-grocery-prices.json');
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-const MAX_PAGES = Math.max(1, parseInt(process.env.MAX_PAGES_PER_QUERY || '4', 10) || 4);
+const MAX_PAGES = Math.max(1, parseInt(process.env.MAX_PAGES_PER_QUERY || '6', 10) || 6);
 
 if (!SUPABASE_URL || !SERVICE_KEY) {
   console.error('[supabase-sync] Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY env vars.');
@@ -132,6 +132,75 @@ const CRAWL_TOPICS = [
   { q: 'nappies', category: 'Household', emoji: '👶' },
   { q: 'dog food', category: 'Household', emoji: '🐶' },
   { q: 'cat food', category: 'Household', emoji: '🐱' },
+  // Extra UK supermarket aisles to reach 25,000-35,000+ SKUs
+  { q: 'ready meal', category: 'Meat & Fish', emoji: '🍱' },
+  { q: 'burger', category: 'Meat & Fish', emoji: '🍔' },
+  { q: 'pie', category: 'Meat & Fish', emoji: '🥧' },
+  { q: 'vegan', category: 'Fresh Produce', emoji: '🌱' },
+  { q: 'vegetarian', category: 'Fresh Produce', emoji: '🥗' },
+  { q: 'tofu', category: 'Fresh Produce', emoji: '🌱' },
+  { q: 'fruit', category: 'Fresh Produce', emoji: '🍓' },
+  { q: 'vegetables', category: 'Fresh Produce', emoji: '🥦' },
+  { q: 'herbs', category: 'Fresh Produce', emoji: '🌿' },
+  { q: 'garlic', category: 'Fresh Produce', emoji: '🧄' },
+  { q: 'lemon', category: 'Fresh Produce', emoji: '🍋' },
+  { q: 'mango', category: 'Fresh Produce', emoji: '🥭' },
+  { q: 'cucumber', category: 'Fresh Produce', emoji: '🥒' },
+  { q: 'lettuce', category: 'Fresh Produce', emoji: '🥬' },
+  { q: 'spinach', category: 'Fresh Produce', emoji: '🥬' },
+  { q: 'muffin', category: 'Bakery', emoji: '🧁' },
+  { q: 'donut', category: 'Bakery', emoji: '🍩' },
+  { q: 'pastry', category: 'Bakery', emoji: '🥐' },
+  { q: 'sourdough', category: 'Bakery', emoji: '🍞' },
+  { q: 'gluten free', category: 'Bakery', emoji: '🌾' },
+  { q: 'sandwich', category: 'Bakery', emoji: '🥪' },
+  { q: 'spice', category: 'Pantry & Tins', emoji: '🌶️' },
+  { q: 'seasoning', category: 'Pantry & Tins', emoji: '🧂' },
+  { q: 'gravy', category: 'Pantry & Tins', emoji: '🥣' },
+  { q: 'stock', category: 'Pantry & Tins', emoji: '🥣' },
+  { q: 'vinegar', category: 'Pantry & Tins', emoji: '🫙' },
+  { q: 'mustard', category: 'Pantry & Tins', emoji: '🫙' },
+  { q: 'chutney', category: 'Pantry & Tins', emoji: '🫙' },
+  { q: 'pickle', category: 'Pantry & Tins', emoji: '🥒' },
+  { q: 'peanut butter', category: 'Pantry & Tins', emoji: '🥜' },
+  { q: 'baking', category: 'Pantry & Tins', emoji: '🧁' },
+  { q: 'lentils', category: 'Pantry & Tins', emoji: '🥫' },
+  { q: 'chickpeas', category: 'Pantry & Tins', emoji: '🥫' },
+  { q: 'coconut', category: 'Pantry & Tins', emoji: '🥥' },
+  { q: 'soy sauce', category: 'Pantry & Tins', emoji: '🥢' },
+  { q: 'sushi', category: 'Pantry & Tins', emoji: '🍣' },
+  { q: 'dessert', category: 'Dairy & Eggs', emoji: '🍮' },
+  { q: 'pudding', category: 'Dairy & Eggs', emoji: '🍮' },
+  { q: 'cheesecake', category: 'Dairy & Eggs', emoji: '🍰' },
+  { q: 'hummus', category: 'Dairy & Eggs', emoji: '🥣' },
+  { q: 'dip', category: 'Dairy & Eggs', emoji: '🥣' },
+  { q: 'popcorn', category: 'Breakfast & Snacks', emoji: '🍿' },
+  { q: 'protein bar', category: 'Breakfast & Snacks', emoji: '🍫' },
+  { q: 'crackers', category: 'Breakfast & Snacks', emoji: '🍘' },
+  { q: 'cookies', category: 'Breakfast & Snacks', emoji: '🍪' },
+  { q: 'energy drink', category: 'Drinks', emoji: '⚡' },
+  { q: 'smoothie', category: 'Drinks', emoji: '🥤' },
+  { q: 'milkshake', category: 'Drinks', emoji: '🥛' },
+  { q: 'cider', category: 'Drinks', emoji: '🍺' },
+  { q: 'gin', category: 'Drinks', emoji: '🍸' },
+  { q: 'whisky', category: 'Drinks', emoji: '🥃' },
+  { q: 'vodka', category: 'Drinks', emoji: '🍸' },
+  { q: 'prosecco', category: 'Drinks', emoji: '🥂' },
+  { q: 'soft drink', category: 'Drinks', emoji: '🥤' },
+  { q: 'hot chocolate', category: 'Drinks', emoji: '☕' },
+  { q: 'baby', category: 'Household', emoji: '👶' },
+  { q: 'wipes', category: 'Household', emoji: '🧻' },
+  { q: 'vitamins', category: 'Household', emoji: '💊' },
+  { q: 'medicine', category: 'Household', emoji: '💊' },
+  { q: 'skincare', category: 'Household', emoji: '🧴' },
+  { q: 'moisturiser', category: 'Household', emoji: '🧴' },
+  { q: 'soap', category: 'Household', emoji: '🧼' },
+  { q: 'bleach', category: 'Household', emoji: '🧹' },
+  { q: 'bin bags', category: 'Household', emoji: '🗑️' },
+  { q: 'foil', category: 'Household', emoji: '🍽️' },
+  { q: 'batteries', category: 'Household', emoji: '🔋' },
+  { q: 'candles', category: 'Household', emoji: '🕯️' },
+  { q: 'pet', category: 'Household', emoji: '🐾' },
 ];
 
 function emptyPrices() {
@@ -192,7 +261,7 @@ async function fetchSainsburysPage(query, page) {
     const timer = setTimeout(() => controller.abort(), 8000);
     const url = `https://www.sainsburys.co.uk/groceries-api/gol-services/product/v1/product?filter[keyword]=${encodeURIComponent(
       query
-    )}&page_number=${page}&page_size=60`;
+    )}&page_number=${page}&page_size=90`;
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
@@ -387,7 +456,7 @@ async function main() {
             );
           }
 
-          if (sProducts.length < 60 && aProducts.length < 60) break;
+          if (sProducts.length < 90 && aProducts.length < 60) break;
         }
       })
     );
