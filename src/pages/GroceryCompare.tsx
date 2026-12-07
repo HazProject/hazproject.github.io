@@ -600,7 +600,7 @@ export default function GroceryCompare() {
         if (sortBy === 'cheapest') params.set('order', 'min_price.asc,name.asc');
         else if (sortBy === 'loyalty') params.set('order', 'max_loyalty_saving.desc,min_price.asc');
         else if (sortBy === 'az') params.set('order', 'name.asc');
-        else params.set('order', 'max_loyalty_saving.desc,min_price.asc');
+        else params.set('order', 'is_exclusive.asc,min_price.asc,name.asc');
 
         const PAGE_SIZE = 24;
         const from = pageIdx * PAGE_SIZE;
@@ -1593,7 +1593,9 @@ export default function GroceryCompare() {
               value={storeFilter}
               onChange={(e) => setStoreFilter(e.target.value as StoreId | 'all' | 'multi')}
             >
-              <option value="all">Store: All ({allProducts.length.toLocaleString()})</option>
+              <option value="all">
+                Store: All ({(isSupabaseActive ? sbCatalogTotal || sbTotalCount : allProducts.length).toLocaleString()})
+              </option>
               <option value="multi">Multi-Store Compared</option>
               {stores.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -1621,7 +1623,8 @@ export default function GroceryCompare() {
                 if (promoOnly) setPromoStoreFilter('all');
               }}
             >
-              <Flame size={15} /> Today&apos;s Promos ({promoProductCount})
+              <Flame size={15} /> Today&apos;s Promos
+              {!isSupabaseActive ? ` (${promoProductCount})` : ''}
             </button>
 
             {promoOnly && (
