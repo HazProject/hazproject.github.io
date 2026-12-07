@@ -26,30 +26,25 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Sync 10,000-30,000+ UK Products to Supabase (if configured)
-        if: ${{ secrets.SUPABASE_URL != '' && secrets.SUPABASE_SERVICE_ROLE_KEY != '' }}
+      - name: Run UK Grocery Sync (Supabase or Static Fallback)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           MAX_PAGES_PER_QUERY: ${{ github.event.inputs.max_pages || '4' }}
-        run: node scripts/sync-grocery-supabase.mjs
-
-      - name: Refresh Static Fallback Feed (when Supabase is not configured)
-        if: ${{ secrets.SUPABASE_URL == '' }}
-        env:
           ENABLE_LIVE_FETCH: '1'
           EXPAND_LIVE_CATALOG: '1'
-        run: node scripts/update-grocery-prices.mjs
-
-      - name: Commit & push static fallback update (if changed)
-        if: ${{ secrets.SUPABASE_URL == '' }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add public/data/uk-grocery-prices.json data/uk-grocery-prices.json
-          if git diff --staged --quiet; then
-            echo "No price changes today."
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "Syncing UK grocery catalog directly into Supabase..."
+            node scripts/sync-grocery-supabase.mjs
           else
-            git commit -m "chore(grocery): daily UK supermarket price update ($(date -u +'%Y-%m-%d'))"
-            git push
+            echo "Supabase secrets not set; refreshing static fallback JSON..."
+            node scripts/update-grocery-prices.mjs
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add public/data/uk-grocery-prices.json data/uk-grocery-prices.json
+            if ! git diff --staged --quiet; then
+              git commit -m "chore(grocery): daily UK supermarket price update ($(date -u +'%Y-%m-%d'))"
+              git push
+            fi
           fi
