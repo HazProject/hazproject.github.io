@@ -105,7 +105,43 @@ function resultMentionsAnyVariant(title, snippet, url, variants) {
 
 function detectKeywords(text) {
   const lower = (text || '').toLowerCase();
-  return SCAM_KEYWORDS.filter((kw) => lower.includes(kw));
+  return SCAM_KEYWORDS.filter((kw) => {
+    if (kw.length <= 5 && !kw.includes(' ')) {
+      const re = new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+      return re.test(lower);
+    }
+    return lower.includes(kw);
+  });
+}
+
+// Extract clean condo/taman/location name from full street addresses
+// e.g. "700, Jalan 1/1e, Taman Batik" -> "Taman Batik"
+function extractPropertyCore(rawProp) {
+  const parts = String(rawProp || '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  // Prefer the last meaningful segment that isn't just a street/unit number
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const seg = parts[i];
+    if (!/^(no\.?|lot|unit|blok|block|jalan|jln|lorong|lrg|persiaran|\d+[\w/-]*)$/i.test(seg) && seg.length >= 4) {
+      return seg;
+    }
+  }
+  return String(rawProp || '').trim();
+}
+
+function rentalResultIsRelevant(title, snippet, url, ctx) {
+  const combined = `${title || ''} ${snippet || ''} ${url || ''}`.toLowerCase();
+  const combinedDigits = combined.replace(/\D/g, '');
+
+  if (ctx.bankDigits.length >= 8 && combinedDigits.includes(ctx.bankDigits)) return true;
+  if (ctx.phoneDigits.length >= 8 && combinedDigits.includes(ctx.phoneDigits)) return true;
+  if (ctx.agentLower.length >= 3 && combined.includes(ctx.agentLower)) return true;
+  if (ctx.propCoreLower.length >= 4 && combined.includes(ctx.propCoreLower)) return true;
+  if (ctx.propFullLower.length >= 4 && combined.includes(ctx.propFullLower)) return true;
+
+  return false;
 }
 
 async function querySerper(apiKey, q, gl = 'my', num = 10) {
@@ -217,21 +253,30 @@ async function handleRentalScan(request, apiKey, origin) {
     };
   }
   const prop = String(body.propertyName || '').trim();
+  const propCore = extractPropertyCore(prop);
   const area = String(body.area || '').trim();
   const bankDigits = String(body.bankAccount || '').replace(/\D/g, '');
   const phoneRaw = String(body.phone || '').trim();
   const phoneDigits = phoneRaw.replace(/\D/g, '');
   const agent = String(body.agentName || '').trim();
 
+  const relevanceCtx = {
+    propFullLower: prop.toLowerCase(),
+    propCoreLower: propCore.toLowerCase(),
+    bankDigits,
+    phoneDigits,
+    agentLower: agent.toLowerCase(),
+  };
+
   const homestayQueries = [];
   const scamQueries = [];
 
-  if (prop) {
+  if (propCore) {
     homestayQueries.push(
-      `(site:airbnb.com OR site:airbnb.com.my OR site:agoda.com OR site:booking.com OR site:traveloka.com) "${prop}" ${area}`.trim()
+      `(site:airbnb.com OR site:airbnb.com.my OR site:agoda.com OR site:booking.com OR site:traveloka.com) "${propCore}" ${area}`.trim()
     );
     scamQueries.push(
-      `"${prop}" ${area} (scam OR scammer OR penipu OR "fake agent" OR "rental scam" OR "homestay scam" OR deposit)`.trim()
+      `"${propCore}" ${area} ("rental scam" OR "homestay scam" OR "scam sewa" OR "tipu sewa" OR "fake agent" OR "ejen tipu" OR ("deposit" (scam OR penipu OR tipu)))`.trim()
     );
   }
   if (bankDigits.length >= 8) {
@@ -255,6 +300,7 @@ async function handleRentalScan(request, apiKey, origin) {
     if (item.status !== 'fulfilled') continue;
     for (const r of item.value) {
       if (!r.link || seenHomestay.has(r.link)) continue;
+      if (!rentalResultIsRelevant(r.title, r.snippet, r.link, relevanceCtx)) continue;
       seenHomestay.add(r.link);
       homestayHits.push({
         id: `home-${homestayHits.length}`,
@@ -275,6 +321,7 @@ async function handleRentalScan(request, apiKey, origin) {
     for (const r of item.value) {
       if (!r.link || seenScam.has(r.link)) continue;
       if (isGarbageResult(r.title, r.snippet, r.link)) continue;
+      if (!rentalResultIsRelevant(r.title, r.snippet, r.link, relevanceCtx)) continue;
       const kws = detectKeywords(`${r.title || ''} ${r.snippet || ''}`);
       if (kws.length === 0) continue;
       seenScam.add(r.link);
