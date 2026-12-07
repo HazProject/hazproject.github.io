@@ -258,10 +258,10 @@ function toDbRow(prod) {
 async function fetchSainsburysPage(query, page) {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
+    const timer = setTimeout(() => controller.abort(), 15000);
     const url = `https://www.sainsburys.co.uk/groceries-api/gol-services/product/v1/product?filter[keyword]=${encodeURIComponent(
       query
-    )}&page_number=${page}&page_size=90`;
+    )}&page_number=${page}&page_size=60`;
     const res = await fetch(url, {
       signal: controller.signal,
       headers: {
@@ -456,7 +456,7 @@ async function main() {
             );
           }
 
-          if (sProducts.length < 90 && aProducts.length < 60) break;
+          if (sProducts.length < 60 && aProducts.length < 60) break;
         }
       })
     );
@@ -470,18 +470,34 @@ async function main() {
     await upsertBatch('uk_grocery_products', allRows.slice(i, i + CHUNK_SIZE));
   }
 
-  // 4. Update metadata row
+  // 4. Query exact total row count in Supabase & update metadata row
+  let exactDbTotal = allRows.length;
+  try {
+    const countHeaders = makeSupabaseHeaders(SERVICE_KEY);
+    countHeaders.Prefer = 'count=exact';
+    countHeaders.Range = '0-0';
+    const countRes = await fetch(`${SUPABASE_URL}/rest/v1/uk_grocery_products?select=id`, {
+      method: 'HEAD',
+      headers: countHeaders,
+    });
+    const cr = countRes.headers.get('content-range') || '';
+    const m = cr.match(/\/(\d+)$/);
+    if (m) exactDbTotal = parseInt(m[1], 10);
+  } catch {
+    // fallback to batch count
+  }
+
   await upsertBatch('uk_grocery_meta', [
     {
       id: 'main',
       last_updated: new Date().toISOString(),
-      total_products: allRows.length,
+      total_products: exactDbTotal,
       update_schedule: 'Daily 06:00 UK (GitHub Actions -> Supabase)',
-      notes: `Synced ${allRows.length} products across 7 UK supermarkets`,
+      notes: `Synced ${allRows.length} items (${exactDbTotal} total in DB)`,
     },
   ]);
 
-  console.log(`[supabase-sync] Done! Upserted ${allRows.length} products into Supabase.`);
+  console.log(`[supabase-sync] Done! Upserted ${allRows.length} products (DB total: ${exactDbTotal}).`);
   process.exit(0);
 }
 

@@ -618,7 +618,19 @@ export default function GroceryCompare() {
 
         const contentRange = res.headers.get('content-range') || '';
         const totalMatch = contentRange.match(/\/(\d+)$/);
-        if (totalMatch) setSbTotalCount(parseInt(totalMatch[1], 10));
+        if (totalMatch) {
+          const exact = parseInt(totalMatch[1], 10);
+          setSbTotalCount(exact);
+          if (
+            category === 'All' &&
+            brandFilter === 'all' &&
+            storeFilter === 'all' &&
+            !promoOnly &&
+            !debouncedSearch
+          ) {
+            setSbCatalogTotal(exact);
+          }
+        }
 
         setSbProducts((prev) => (append ? [...prev, ...mapped] : mapped));
         setSbHydratedMap((prev) => {
