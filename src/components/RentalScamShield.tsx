@@ -38,11 +38,12 @@ import {
 } from '../utils/scamRadarUtils';
 
 interface Props {
+  workerUrl: string;
   serperKey: string;
   onOpenSettings: () => void;
 }
 
-export default function RentalScamShield({ serperKey, onOpenSettings }: Props) {
+export default function RentalScamShield({ workerUrl, serperKey, onOpenSettings }: Props) {
   const [propertyName, setPropertyName] = useState('');
   const [area, setArea] = useState('');
   const [phone, setPhone] = useState('');
@@ -113,11 +114,12 @@ export default function RentalScamShield({ serperKey, onOpenSettings }: Props) {
       return Array.from(map.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     })();
 
-    // 2. Run live Homestay Trap + Rental Scam web search (Serper)
-    const webPromise = serperKey.trim()
+    // 2. Run live Homestay Trap + Rental Scam web search (Worker or Serper)
+    const hasEngine = Boolean(workerUrl.trim() || serperKey.trim());
+    const webPromise = hasEngine
       ? searchRentalScamAndHomestay(
           { propertyName, area, phone, bankAccount, agentName, renNumber, checkedFlags },
-          { serperKey }
+          { workerUrl, serperKey }
         )
       : Promise.resolve({ homestayHits: [] as RentalScanHit[], scamHits: [] as RentalScanHit[], error: undefined });
 
@@ -491,7 +493,7 @@ export default function RentalScamShield({ serperKey, onOpenSettings }: Props) {
                 </div>
               </div>
 
-              {!serperKey.trim() ? (
+              {!workerUrl.trim() && !serperKey.trim() ? (
                 <div className="sr-empty-state">
                   <p>Connect your free <strong>Serper.dev</strong> API key in Engine Settings to auto-check Airbnb, Agoda &amp; Booking.com listings.</p>
                   <button type="button" className="sr-primary-btn small" onClick={onOpenSettings}>

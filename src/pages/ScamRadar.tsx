@@ -56,6 +56,8 @@ import './scamRadar.css';
 type MainMode = 'phone' | 'rental';
 type ResultTab = 'results' | 'ai' | 'community' | 'manual';
 
+const DEFAULT_WORKER_URL = 'https://scamradar-api.hazproject.workers.dev';
+
 const STORAGE_KEYS = {
   serper: 'scamradar_serper_api_key',
   worker: 'scamradar_worker_url',
@@ -67,9 +69,11 @@ export default function ScamRadar() {
   const [countryCode, setCountryCode] = useState('+60');
   const [phoneInput, setPhoneInput] = useState('');
 
-  // Engine settings (stored locally in browser)
+  // Engine settings (built-in Cloudflare Worker works out of the box with zero API key!)
   const [serperKey, setSerperKey] = useState(() => localStorage.getItem(STORAGE_KEYS.serper) || '');
-  const [workerUrl, setWorkerUrl] = useState(() => localStorage.getItem(STORAGE_KEYS.worker) || '');
+  const [workerUrl, setWorkerUrl] = useState(
+    () => localStorage.getItem(STORAGE_KEYS.worker) || DEFAULT_WORKER_URL
+  );
   const [geminiKey, setGeminiKey] = useState(() => localStorage.getItem(STORAGE_KEYS.gemini) || '');
   const [showSettings, setShowSettings] = useState(false);
   const [draftSerper, setDraftSerper] = useState('');
@@ -148,14 +152,14 @@ export default function ScamRadar() {
     if (s) localStorage.setItem(STORAGE_KEYS.serper, s);
     else localStorage.removeItem(STORAGE_KEYS.serper);
 
-    if (w) localStorage.setItem(STORAGE_KEYS.worker, w);
+    if (w && w !== DEFAULT_WORKER_URL) localStorage.setItem(STORAGE_KEYS.worker, w);
     else localStorage.removeItem(STORAGE_KEYS.worker);
 
     if (g) localStorage.setItem(STORAGE_KEYS.gemini, g);
     else localStorage.removeItem(STORAGE_KEYS.gemini);
 
     setSerperKey(s);
-    setWorkerUrl(w);
+    setWorkerUrl(w || DEFAULT_WORKER_URL);
     setGeminiKey(g);
     setShowSettings(false);
   };
@@ -443,8 +447,8 @@ export default function ScamRadar() {
               <Sparkles size={14} className={hasAutoWebEngine ? 'sr-key-active' : 'sr-key-off'} />
               {hasAutoWebEngine ? (
                 <span>
-                  <strong>Auto-Fetch Search: Active</strong> ({workerUrl ? 'Cloudflare Worker' : 'Serper Google API'}
-                  {geminiKey ? ' + Gemini AI' : ''}) — pulls Facebook, Threads, X, Reddit, TikTok &amp; Spam DB results directly into this page.
+                  <strong>Live Search Engine: Online</strong> ({workerUrl === DEFAULT_WORKER_URL ? 'Built-in ScamRadar Cloud' : workerUrl ? 'Custom Worker' : 'Serper API'}
+                  {geminiKey ? ' + Gemini AI' : ''}) — no API key needed.
                 </span>
               ) : (
                 <span>
@@ -558,6 +562,7 @@ export default function ScamRadar() {
 
         {mainMode === 'rental' && (
           <RentalScamShield
+            workerUrl={workerUrl}
             serperKey={serperKey}
             onOpenSettings={() => {
               setMainMode('phone');

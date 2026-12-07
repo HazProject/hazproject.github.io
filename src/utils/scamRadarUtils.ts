@@ -1074,8 +1074,39 @@ function classifyHomestayPlatform(url: string): string {
 
 export async function searchRentalScamAndHomestay(
   input: RentalCheckInput,
-  options: { serperKey?: string }
+  options: { workerUrl?: string; serperKey?: string }
 ): Promise<{ homestayHits: RentalScanHit[]; scamHits: RentalScanHit[]; error?: string }> {
+  // 1. Prefer Cloudflare Worker /api/rental if configured
+  const workerUrl = (options.workerUrl || '').trim().replace(/\/+$/, '');
+  if (workerUrl) {
+    try {
+      const base = workerUrl.replace(/\/api\/(scan|rental)$/, '');
+      const res = await fetch(`${base}/api/rental`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          propertyName: input.propertyName,
+          area: input.area,
+          phone: input.phone,
+          bankAccount: input.bankAccount,
+          agentName: input.agentName,
+        }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        return { homestayHits: [], scamHits: [], error: errData.error || `Worker HTTP ${res.status}` };
+      }
+      const data = await res.json();
+      return {
+        homestayHits: Array.isArray(data.homestayHits) ? data.homestayHits : [],
+        scamHits: Array.isArray(data.scamHits) ? data.scamHits : [],
+      };
+    } catch (err: any) {
+      return { homestayHits: [], scamHits: [], error: `Worker unreachable: ${err?.message || 'Network error'}` };
+    }
+  }
+
+  // 2. Fallback to direct Serper key
   const serperKey = (options.serperKey || '').trim();
   if (!serperKey) return { homestayHits: [], scamHits: [] };
 

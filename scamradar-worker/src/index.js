@@ -1,13 +1,11 @@
 // ============================================================
 // SCAMRADAR CLOUDFLARE WORKER — Live Multi-Platform Search API
-// Queries Serper.dev (Google Search) across Facebook, Threads,
-// X, Reddit, TikTok, Instagram, Telegram & Spam Databases.
+// Supports:
+//   POST /api/scan   -> Phone & Social/Spam-DB OSINT sweep
+//   POST /api/rental -> Malaysia Rental & Homestay Trap sweep
 //
-// Setup:
-//   1. cd scamradar-worker
-//   2. npm install
-//   3. npx wrangler secret put SERPER_API_KEY
-//   4. npx wrangler deploy
+// Secrets:
+//   SERPER_API_KEY (required)
 // ============================================================
 
 const SCAM_KEYWORDS = [
@@ -18,7 +16,7 @@ const SCAM_KEYWORDS = [
   'poslaju', 'parcel', 'courier', 'otp', 'tac', 'mule', 'keldai akaun',
   'blacklist', 'jangan angkat', 'hati-hati', 'beware', 'warning', 'fake',
   'spam', 'robocall', 'telemarketer', 'debt collector', 'harass', 'dangerous',
-  'negative', 'nuisance', 'unwanted',
+  'negative', 'nuisance', 'unwanted', 'deposit', 'homestay', 'fake agent',
 ];
 
 function corsHeaders(origin) {
@@ -53,6 +51,21 @@ function classifyPlatform(url) {
   ) {
     return 'Spam DB';
   }
+  return 'Web';
+}
+
+function classifyHomestayPlatform(url) {
+  const u = (url || '').toLowerCase();
+  if (u.includes('airbnb.')) return 'Airbnb';
+  if (u.includes('agoda.')) return 'Agoda';
+  if (u.includes('booking.com')) return 'Booking.com';
+  if (u.includes('traveloka.')) return 'Traveloka';
+  if (u.includes('vrbo.') || u.includes('homestay.')) return 'Homestay';
+  if (u.includes('facebook.com')) return 'Facebook';
+  if (u.includes('reddit.com')) return 'Reddit';
+  if (u.includes('lowyat.net')) return 'Lowyat Forum';
+  if (u.includes('tiktok.com')) return 'TikTok';
+  if (u.includes('threads.')) return 'Threads';
   return 'Web';
 }
 
@@ -113,6 +126,164 @@ async function querySerper(apiKey, q, gl = 'my', num = 10) {
   return data.organic || [];
 }
 
+async function handlePhoneScan(request, apiKey, origin) {
+  const url = new URL(request.url);
+  let variants = [];
+  let gl = 'my';
+
+  if (request.method === 'POST') {
+    const body = await request.json();
+    variants = Array.isArray(body.variants) ? body.variants.slice(0, 4) : [];
+    if (body.gl) gl = String(body.gl).toLowerCase();
+  } else {
+    const raw = url.searchParams.get('variants') || url.searchParams.get('q') || '';
+    variants = raw.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 4);
+    if (url.searchParams.get('gl')) gl = url.searchParams.get('gl').toLowerCase();
+  }
+
+  if (variants.length === 0) {
+    return new Response(JSON.stringify({ error: 'Missing phone number variants' }), {
+      status: 400,
+      headers: corsHeaders(origin),
+    });
+  }
+
+  const orBlock = `(${variants.map((v) => `"${v}"`).join(' OR ')})`;
+  const queries = [
+    orBlock,
+    `${orBlock} (scam OR scammer OR penipu OR tipu OR fraud OR spam)`,
+    `(site:facebook.com OR site:threads.net OR site:threads.com OR site:x.com OR site:reddit.com OR site:tiktok.com OR site:instagram.com OR site:t.me) ${orBlock}`,
+    `(site:truecaller.com OR site:whocallsme.com OR site:tellows.com OR site:shouldianswer.com OR site:junkcall.org OR site:sync.me OR site:whoscall.com) ${orBlock}`,
+  ];
+
+  const settled = await Promise.allSettled(
+    queries.map((q) => querySerper(apiKey, q, gl, 10))
+  );
+
+  const seenUrls = new Set();
+  const results = [];
+  const errors = [];
+
+  for (const item of settled) {
+    if (item.status === 'rejected') {
+      errors.push(item.reason?.message || 'Search batch failed');
+      continue;
+    }
+    for (const r of item.value) {
+      if (!r.link || seenUrls.has(r.link)) continue;
+      if (isGarbageResult(r.title, r.snippet, r.link)) continue;
+      if (!resultMentionsAnyVariant(r.title, r.snippet, r.link, variants)) continue;
+      seenUrls.add(r.link);
+      const platform = classifyPlatform(r.link);
+      const matchedKeywords = detectKeywords(`${r.title || ''} ${r.snippet || ''}`);
+      const isScamSignal = matchedKeywords.length > 0 || platform === 'Spam DB';
+
+      results.push({
+        id: `serper-${results.length}-${Date.now()}`,
+        platform,
+        title: r.title || r.link,
+        snippet: r.snippet || '',
+        url: r.link,
+        createdAt: r.date || '',
+        matchedKeywords,
+        isScamSignal,
+      });
+    }
+  }
+
+  results.sort((a, b) => {
+    if (a.isScamSignal !== b.isScamSignal) return a.isScamSignal ? -1 : 1;
+    return b.matchedKeywords.length - a.matchedKeywords.length;
+  });
+
+  return new Response(
+    JSON.stringify({ ok: true, count: results.length, results, errors }),
+    { status: 200, headers: corsHeaders(origin) }
+  );
+}
+
+async function handleRentalScan(request, apiKey, origin) {
+  const body = await request.json().catch(() => ({}));
+  const prop = String(body.propertyName || '').trim();
+  const area = String(body.area || '').trim();
+  const bankDigits = String(body.bankAccount || '').replace(/\D/g, '');
+  const phoneRaw = String(body.phone || '').trim();
+  const phoneDigits = phoneRaw.replace(/\D/g, '');
+  const agent = String(body.agentName || '').trim();
+
+  const homestayQueries = [];
+  const scamQueries = [];
+
+  if (prop) {
+    homestayQueries.push(
+      `(site:airbnb.com OR site:airbnb.com.my OR site:agoda.com OR site:booking.com OR site:traveloka.com) "${prop}" ${area}`.trim()
+    );
+    scamQueries.push(
+      `"${prop}" ${area} (scam OR scammer OR penipu OR "fake agent" OR "rental scam" OR "homestay scam" OR deposit)`.trim()
+    );
+  }
+  if (bankDigits.length >= 8) {
+    scamQueries.push(`"${bankDigits}" (scam OR penipu OR tipu OR mule OR "keldai akaun" OR deposit)`);
+  }
+  if (phoneDigits.length >= 8) {
+    scamQueries.push(`("${phoneDigits}" OR "${phoneRaw}") (scam OR penipu OR rental OR sewa OR deposit)`);
+  }
+  if (agent.length >= 3) {
+    scamQueries.push(`"${agent}" (scam OR penipu OR "fake agent" OR rental OR sewa OR deposit)`);
+  }
+
+  const [homestaySettled, scamSettled] = await Promise.all([
+    Promise.allSettled(homestayQueries.map((q) => querySerper(apiKey, q, 'my', 8))),
+    Promise.allSettled(scamQueries.map((q) => querySerper(apiKey, q, 'my', 8))),
+  ]);
+
+  const seenHomestay = new Set();
+  const homestayHits = [];
+  for (const item of homestaySettled) {
+    if (item.status !== 'fulfilled') continue;
+    for (const r of item.value) {
+      if (!r.link || seenHomestay.has(r.link)) continue;
+      seenHomestay.add(r.link);
+      homestayHits.push({
+        id: `home-${homestayHits.length}`,
+        category: 'homestay',
+        platform: classifyHomestayPlatform(r.link),
+        title: r.title || r.link,
+        snippet: r.snippet || '',
+        url: r.link,
+        matchedKeywords: ['Short-term Homestay'],
+      });
+    }
+  }
+
+  const seenScam = new Set();
+  const scamHits = [];
+  for (const item of scamSettled) {
+    if (item.status !== 'fulfilled') continue;
+    for (const r of item.value) {
+      if (!r.link || seenScam.has(r.link)) continue;
+      if (isGarbageResult(r.title, r.snippet, r.link)) continue;
+      const kws = detectKeywords(`${r.title || ''} ${r.snippet || ''}`);
+      if (kws.length === 0) continue;
+      seenScam.add(r.link);
+      scamHits.push({
+        id: `rwarn-${scamHits.length}`,
+        category: 'scam_warning',
+        platform: classifyHomestayPlatform(r.link),
+        title: r.title || r.link,
+        snippet: r.snippet || '',
+        url: r.link,
+        matchedKeywords: kws,
+      });
+    }
+  }
+
+  return new Response(
+    JSON.stringify({ ok: true, homestayHits, scamHits }),
+    { status: 200, headers: corsHeaders(origin) }
+  );
+}
+
 export default {
   async fetch(request, env) {
     const origin = env.ALLOWED_ORIGIN || '*';
@@ -122,9 +293,9 @@ export default {
     }
 
     const url = new URL(request.url);
-    if (url.pathname !== '/api/scan' && url.pathname !== '/') {
-      return new Response(JSON.stringify({ error: 'Not found. Use POST /api/scan' }), {
-        status: 404,
+    if (url.pathname === '/health') {
+      return new Response(JSON.stringify({ ok: true, service: 'scamradar-api' }), {
+        status: 200,
         headers: corsHeaders(origin),
       });
     }
@@ -138,87 +309,16 @@ export default {
     }
 
     try {
-      let variants = [];
-      let gl = 'my';
-
-      if (request.method === 'POST') {
-        const body = await request.json();
-        variants = Array.isArray(body.variants) ? body.variants.slice(0, 3) : [];
-        if (body.gl) gl = String(body.gl).toLowerCase();
-      } else {
-        const raw = url.searchParams.get('variants') || url.searchParams.get('q') || '';
-        variants = raw.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3);
-        if (url.searchParams.get('gl')) gl = url.searchParams.get('gl').toLowerCase();
+      if (url.pathname === '/api/rental' && request.method === 'POST') {
+        return await handleRentalScan(request, apiKey, origin);
       }
-
-      if (variants.length === 0) {
-        return new Response(JSON.stringify({ error: 'Missing phone number variants' }), {
-          status: 400,
-          headers: corsHeaders(origin),
-        });
+      if (url.pathname === '/api/scan' || url.pathname === '/') {
+        return await handlePhoneScan(request, apiKey, origin);
       }
-
-      const orBlock = `(${variants.map((v) => `"${v}"`).join(' OR ')})`;
-
-      // 3 targeted parallel Google sweeps covering the entire internet
-      const queries = [
-        orBlock,
-        `(site:facebook.com OR site:threads.net OR site:threads.com OR site:x.com OR site:reddit.com OR site:tiktok.com OR site:instagram.com OR site:t.me) ${orBlock}`,
-        `(site:truecaller.com OR site:whocallsme.com OR site:tellows.com OR site:shouldianswer.com OR site:junkcall.org OR site:sync.me OR site:whoscall.com) ${orBlock}`,
-      ];
-
-      const settled = await Promise.allSettled(
-        queries.map((q) => querySerper(apiKey, q, gl, 10))
-      );
-
-      const seenUrls = new Set();
-      const results = [];
-      const errors = [];
-
-      for (const item of settled) {
-        if (item.status === 'rejected') {
-          errors.push(item.reason?.message || 'Search batch failed');
-          continue;
-        }
-        for (const r of item.value) {
-          if (!r.link || seenUrls.has(r.link)) continue;
-          if (isGarbageResult(r.title, r.snippet, r.link)) continue;
-          if (!resultMentionsAnyVariant(r.title, r.snippet, r.link, variants)) continue;
-          seenUrls.add(r.link);
-          const platform = classifyPlatform(r.link);
-          const text = `${r.title || ''} ${r.snippet || ''}`;
-          const matchedKeywords = detectKeywords(text);
-          const isScamSignal =
-            matchedKeywords.length > 0 || platform === 'Spam DB';
-
-          results.push({
-            id: `serper-${results.length}-${Date.now()}`,
-            platform,
-            title: r.title || r.link,
-            snippet: r.snippet || '',
-            url: r.link,
-            createdAt: r.date || '',
-            matchedKeywords,
-            isScamSignal,
-          });
-        }
-      }
-
-      // Sort scam signals & Spam DB hits first
-      results.sort((a, b) => {
-        if (a.isScamSignal !== b.isScamSignal) return a.isScamSignal ? -1 : 1;
-        return b.matchedKeywords.length - a.matchedKeywords.length;
+      return new Response(JSON.stringify({ error: 'Not found. Use POST /api/scan or POST /api/rental' }), {
+        status: 404,
+        headers: corsHeaders(origin),
       });
-
-      return new Response(
-        JSON.stringify({
-          ok: true,
-          count: results.length,
-          results,
-          errors,
-        }),
-        { status: 200, headers: corsHeaders(origin) }
-      );
     } catch (err) {
       return new Response(
         JSON.stringify({ error: err?.message || 'Internal worker error' }),
