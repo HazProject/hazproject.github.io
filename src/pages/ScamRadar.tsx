@@ -56,7 +56,7 @@ import './scamRadar.css';
 type MainMode = 'phone' | 'rental';
 type ResultTab = 'results' | 'ai' | 'community' | 'manual';
 
-const DEFAULT_WORKER_URL = 'https://scamradar-api.hazproject.workers.dev';
+const DEFAULT_WORKER_URL = 'https://scamradar-api-gray.vercel.app';
 
 const STORAGE_KEYS = {
   serper: 'scamradar_serper_api_key',
