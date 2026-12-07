@@ -300,7 +300,7 @@ export default {
       });
     }
 
-    const apiKey = env.SERPER_API_KEY;
+    const apiKey = (env.SERPER_API_KEY || '').replace(/^\uFEFF/, '').trim();
     if (!apiKey) {
       return new Response(
         JSON.stringify({ error: 'SERPER_API_KEY secret is not configured on this worker.' }),
