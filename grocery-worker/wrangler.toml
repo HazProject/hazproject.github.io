@@ -1,0 +1,6 @@
+name = "uk-basket-api"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+ALLOWED_ORIGIN = "*"

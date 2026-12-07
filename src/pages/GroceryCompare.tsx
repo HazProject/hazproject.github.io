@@ -25,6 +25,8 @@ import {
   X,
   AlertTriangle,
   Flame,
+  Globe,
+  Settings,
 } from 'lucide-react';
 import bundledFeed from '../../public/data/uk-grocery-prices.json';
 import './groceryCompare.css';
@@ -121,8 +123,24 @@ interface SavedOrder {
   checkedIds: string[];
 }
 
-type ActiveTab = 'browse' | 'cart' | 'order' | 'saved';
+type ActiveTab = 'browse' | 'live' | 'cart' | 'order' | 'saved';
 type BrandFilter = 'all' | 'branded' | 'exclusive' | 'own';
+
+interface LiveSearchItem {
+  id: string;
+  storeId: 'sainsburys' | 'aldi';
+  storeName: string;
+  name: string;
+  brand: string;
+  unit: string;
+  regular: number;
+  loyalty?: number;
+  loyaltyTag?: string;
+  promo?: string;
+  imageUrl?: string | null;
+  productUrl: string;
+  live: boolean;
+}
 
 /* -------------------------------------------------------
    STORAGE KEYS & HELPERS
@@ -132,6 +150,7 @@ const LS_LOYALTY = 'uk_grocery_loyalty_v1';
 const LS_ORDERS = 'uk_grocery_saved_orders_v1';
 const LS_CUSTOM_ITEMS = 'uk_grocery_custom_items_v1';
 const LS_OVERRIDES = 'uk_grocery_price_overrides_v2';
+const LS_WORKER_URL = 'uk_grocery_worker_url_v1';
 
 const DEFAULT_LOYALTY: LoyaltyCardsMap = {
   asda: true,
@@ -329,6 +348,20 @@ export default function GroceryCompare() {
   const [promoOnly, setPromoOnly] = useState(false);
   const [promoStoreFilter, setPromoStoreFilter] = useState<StoreId | 'all'>('all');
   const [sortBy, setSortBy] = useState<'default' | 'cheapest' | 'loyalty' | 'az' | 'incart'>('default');
+  const [visibleCount, setVisibleCount] = useState(24);
+
+  // Live Unlimited Search (via Cloudflare Worker)
+  const [workerUrl, setWorkerUrl] = useState<string>(() =>
+    safeReadLS<string>(LS_WORKER_URL, '')
+  );
+  const [showWorkerConfig, setShowWorkerConfig] = useState(false);
+  const [liveQuery, setLiveQuery] = useState('');
+  const [liveStore, setLiveStore] = useState<'all' | 'sainsburys' | 'aldi'>('all');
+  const [livePage, setLivePage] = useState(1);
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [liveResults, setLiveResults] = useState<LiveSearchItem[]>([]);
+  const [liveTotals, setLiveTotals] = useState<{ sainsburys: number; aldi: number } | null>(null);
 
   // Persisted state
   const [cart, setCart] = useState<CartMap>(() => safeReadLS<CartMap>(LS_CART, {}));
@@ -406,6 +439,89 @@ export default function GroceryCompare() {
   useEffect(() => {
     localStorage.setItem(LS_OVERRIDES, JSON.stringify(priceOverrides));
   }, [priceOverrides]);
+
+  useEffect(() => {
+    localStorage.setItem(LS_WORKER_URL, JSON.stringify(workerUrl));
+  }, [workerUrl]);
+
+  // Reset pagination when browse filters change
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [search, category, brandFilter, promoOnly, promoStoreFilter, sortBy]);
+
+  // Live unlimited search via Cloudflare Worker
+  const runLiveSearch = useCallback(
+    async (queryStr: string, pageNum = 1, append = false) => {
+      const q = queryStr.trim();
+      if (!q) return;
+      const base = workerUrl.trim().replace(/\/+$/, '');
+      if (!base) {
+        setShowWorkerConfig(true);
+        setLiveError('Connect your Cloudflare Worker URL first to enable unlimited live search.');
+        return;
+      }
+
+      setLiveLoading(true);
+      setLiveError(null);
+      try {
+        const url = `${base}/api/search?q=${encodeURIComponent(q)}&store=${liveStore}&page=${pageNum}&limit=24`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Worker returned HTTP ${res.status}`);
+        const data = await res.json();
+        const incoming = (data.items || []) as LiveSearchItem[];
+        setLiveResults((prev) => (append ? [...prev, ...incoming] : incoming));
+        setLiveTotals(data.totals || null);
+        setLivePage(pageNum);
+      } catch (err) {
+        setLiveError(
+          `Live search failed (${err instanceof Error ? err.message : 'network error'}). Check your Worker URL or try again.`
+        );
+      } finally {
+        setLiveLoading(false);
+      }
+    },
+    [workerUrl, liveStore]
+  );
+
+  // Add a Live Search result directly into Universal Cart + Custom Products
+  const addLiveItemToCart = (item: LiveSearchItem) => {
+    if (!productMap.has(item.id)) {
+      const emptyPrices: Record<StoreId, StorePrice | null> = {
+        asda: null,
+        tesco: null,
+        tesco_express: null,
+        sainsburys: null,
+        aldi: null,
+        lidl: null,
+        waitrose: null,
+      };
+      emptyPrices[item.storeId] = {
+        regular: item.regular,
+        ...(item.loyalty !== undefined
+          ? { loyalty: item.loyalty, loyaltyTag: item.loyaltyTag || storeMap[item.storeId]?.loyaltyName }
+          : {}),
+        ...(item.promo ? { promo: item.promo } : {}),
+        liveSynced: true,
+      };
+      const newProd: GroceryProduct = {
+        id: item.id,
+        name: item.name,
+        brand: item.brand,
+        isBranded: true,
+        isExclusive: false,
+        imageUrl: item.imageUrl || undefined,
+        unit: item.unit,
+        category: 'Pantry & Tins',
+        emoji: '🛒',
+        searchQuery: item.name,
+        prices: emptyPrices,
+        isCustom: true,
+      };
+      setCustomProducts((prev) => [newProd, ...prev]);
+    }
+    setQty(item.id, 1);
+    showToast(`Added "${item.name}" (${item.storeName}) to your cart!`);
+  };
 
   // Fetch latest daily JSON feed on mount & manual refresh
   const refreshPrices = useCallback(
@@ -1184,7 +1300,13 @@ export default function GroceryCompare() {
           className={`gc-tab ${activeTab === 'browse' ? 'active' : ''}`}
           onClick={() => setActiveTab('browse')}
         >
-          <Store size={16} /> Compare &amp; Add Items
+          <Store size={16} /> Catalog ({allProducts.length})
+        </button>
+        <button
+          className={`gc-tab ${activeTab === 'live' ? 'active' : ''}`}
+          onClick={() => setActiveTab('live')}
+        >
+          <Globe size={16} /> Live Search
         </button>
         <button
           className={`gc-tab ${activeTab === 'cart' ? 'active' : ''}`}
@@ -1299,7 +1421,7 @@ export default function GroceryCompare() {
           </div>
 
           <div className="gc-product-list">
-            {filteredProducts.map((product) => {
+            {filteredProducts.slice(0, visibleCount).map((product) => {
               const qty = cart[product.id] || 0;
               const { bestStore, bestPrice, maxLoyaltySaving, availableStores, activePromos } =
                 getProductSummary(product);
@@ -1501,22 +1623,262 @@ export default function GroceryCompare() {
               );
             })}
 
-            {filteredProducts.length === 0 && (
-              <div className="gc-empty">
-                <p>No items match your current search/filter.</p>
+            {filteredProducts.length > visibleCount && (
+              <div style={{ textAlign: 'center', marginTop: '0.5rem' }}>
                 <button
                   className="gc-btn gc-btn-primary"
-                  style={{ marginTop: '0.75rem' }}
-                  onClick={() => {
-                    setNewItemName(search);
-                    setShowAddCustom(true);
-                  }}
+                  onClick={() => setVisibleCount((c) => c + 24)}
                 >
-                  <Plus size={16} /> Add &ldquo;{search || 'New Item'}&rdquo; as Custom Item
+                  Show More ({visibleCount} of {filteredProducts.length} shown)
                 </button>
               </div>
             )}
+
+            {filteredProducts.length === 0 && (
+              <div className="gc-empty">
+                <p>No items match your current search/filter in the static catalog.</p>
+                <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'center', marginTop: '0.85rem', flexWrap: 'wrap' }}>
+                  {search.trim() && (
+                    <button
+                      className="gc-btn gc-btn-emerald"
+                      onClick={() => {
+                        setLiveQuery(search.trim());
+                        setActiveTab('live');
+                        if (workerUrl.trim()) runLiveSearch(search.trim(), 1, false);
+                      }}
+                    >
+                      <Globe size={15} /> Live Search &ldquo;{search.trim()}&rdquo;
+                    </button>
+                  )}
+                  <button
+                    className="gc-btn gc-btn-primary"
+                    onClick={() => {
+                      setNewItemName(search);
+                      setShowAddCustom(true);
+                    }}
+                  >
+                    <Plus size={16} /> Add &ldquo;{search || 'New Item'}&rdquo; as Custom Item
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
+        </div>
+      )}
+
+      {/* =======================================================
+          TAB 1B: LIVE UNLIMITED STORE SEARCH (CLOUDFLARE WORKER)
+      ======================================================= */}
+      {activeTab === 'live' && (
+        <div>
+          <div className="gc-panel">
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.85rem' }}>
+              <div>
+                <div className="gc-panel-title" style={{ marginBottom: '0.2rem' }}>
+                  <Globe size={18} color="#38bdf8" /> Live Unlimited Store Search
+                </div>
+                <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.62)' }}>
+                  Pull unlimited real-time products from <strong>Sainsbury&apos;s</strong> &amp;{' '}
+                  <strong>Aldi UK</strong> via your Cloudflare Worker, add any item to your cart,
+                  or jump straight to Asda, Tesco, Lidl &amp; Waitrose.
+                </div>
+              </div>
+              <button
+                className="gc-btn gc-btn-ghost gc-btn-sm"
+                onClick={() => setShowWorkerConfig((v) => !v)}
+              >
+                <Settings size={14} /> {workerUrl ? 'Worker Connected' : 'Setup Worker URL'}
+              </button>
+            </div>
+
+            {(showWorkerConfig || !workerUrl) && (
+              <div
+                style={{
+                  padding: '0.85rem',
+                  borderRadius: 12,
+                  background: 'rgba(13, 11, 21, 0.65)',
+                  border: '1px solid rgba(56, 189, 248, 0.28)',
+                  marginBottom: '0.9rem',
+                }}
+              >
+                <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#7dd3fc', marginBottom: '0.4rem' }}>
+                  Cloudflare Worker URL (from <code>grocery-worker/</code>)
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <input
+                    className="gc-input"
+                    style={{ flex: '1 1 260px' }}
+                    type="url"
+                    placeholder="https://uk-basket-api.your-subdomain.workers.dev"
+                    value={workerUrl}
+                    onChange={(e) => setWorkerUrl(e.target.value)}
+                  />
+                  <button
+                    className="gc-btn gc-btn-primary gc-btn-sm"
+                    onClick={() => {
+                      setShowWorkerConfig(false);
+                      showToast('Worker URL saved!');
+                    }}
+                  >
+                    Save URL
+                  </button>
+                </div>
+                <div style={{ fontSize: '0.73rem', color: 'rgba(255,255,255,0.52)', marginTop: '0.45rem' }}>
+                  Deploy once with: <code>cd grocery-worker &amp;&amp; npm install &amp;&amp; npx wrangler deploy</code>
+                </div>
+              </div>
+            )}
+
+            <form
+              className="gc-controls"
+              style={{ marginBottom: 0 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                runLiveSearch(liveQuery, 1, false);
+              }}
+            >
+              <div className="gc-search-wrap">
+                <Search size={16} className="gc-search-icon" />
+                <input
+                  className="gc-input"
+                  type="text"
+                  placeholder="Search anything live (e.g. chicken, ribeye, protein yogurt, matcha...)"
+                  value={liveQuery}
+                  onChange={(e) => setLiveQuery(e.target.value)}
+                />
+              </div>
+
+              <select
+                className="gc-select"
+                value={liveStore}
+                onChange={(e) => setLiveStore(e.target.value as 'all' | 'sainsburys' | 'aldi')}
+              >
+                <option value="all">Sainsbury&apos;s + Aldi Live</option>
+                <option value="sainsburys">Sainsbury&apos;s Only</option>
+                <option value="aldi">Aldi UK Only</option>
+              </select>
+
+              <button type="submit" className="gc-btn gc-btn-primary" disabled={liveLoading}>
+                <Search size={15} /> {liveLoading ? 'Searching…' : 'Search Live'}
+              </button>
+            </form>
+
+            {/* Quick 1-click search links for all 7 supermarkets */}
+            {liveQuery.trim() && (
+              <div className="gc-quick-store-links">
+                <span style={{ fontSize: '0.74rem', color: 'rgba(255,255,255,0.55)', alignSelf: 'center' }}>
+                  Also check &ldquo;{liveQuery.trim()}&rdquo; directly on:
+                </span>
+                {stores.map((s) => (
+                  <a
+                    key={s.id}
+                    href={`${s.searchUrl}${encodeURIComponent(liveQuery.trim())}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="gc-btn gc-btn-ghost gc-btn-sm"
+                  >
+                    <span className="gc-store-dot" style={{ background: s.color }} />
+                    {s.shortName} <ExternalLink size={11} />
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {liveError && (
+            <div className="gc-disclaimer" style={{ marginBottom: '1rem' }}>
+              <AlertTriangle size={16} />
+              <span>{liveError}</span>
+            </div>
+          )}
+
+          {liveTotals && (
+            <div style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.7)', marginBottom: '0.5rem' }}>
+              Showing <strong>{liveResults.length}</strong> live results (Sainsbury&apos;s:{' '}
+              <strong>{liveTotals.sainsburys}</strong> · Aldi UK:{' '}
+              <strong>{liveTotals.aldi}</strong> total matches)
+            </div>
+          )}
+
+          <div className="gc-live-grid">
+            {liveResults.map((item) => {
+              const store = storeMap[item.storeId];
+              const effectivePrice =
+                item.loyalty !== undefined && loyaltyCards[item.storeId]
+                  ? item.loyalty
+                  : item.regular;
+              const inCartQty = cart[item.id] || 0;
+
+              return (
+                <div key={item.id} className="gc-live-card">
+                  <div className="gc-live-img-box">
+                    {item.imageUrl ? (
+                      <img src={item.imageUrl} alt={item.name} loading="lazy" referrerPolicy="no-referrer" />
+                    ) : (
+                      <span style={{ fontSize: '2.5rem' }}>🛒</span>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                    <span className="gc-store-chip" style={{ padding: '0.18rem 0.5rem' }}>
+                      <span className="gc-store-dot" style={{ background: store?.color }} />
+                      {item.storeName}
+                    </span>
+                    {item.promo && (
+                      <span className="gc-cell-promo-tag">🔥 {item.promo}</span>
+                    )}
+                  </div>
+
+                  <div style={{ fontWeight: 600, color: '#fff', fontSize: '0.9rem', lineHeight: 1.35 }}>
+                    {item.name}
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.55)' }}>
+                    {item.brand} · {item.unit}
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.45rem', marginTop: 'auto' }}>
+                    <span style={{ fontSize: '1.3rem', fontWeight: 800, color: '#6ee7b7' }}>
+                      {formatGBP(effectivePrice)}
+                    </span>
+                    {item.loyalty !== undefined && loyaltyCards[item.storeId] && (
+                      <span className="gc-cell-strike">{formatGBP(item.regular)}</span>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '0.45rem' }}>
+                    <button
+                      className="gc-btn gc-btn-emerald gc-btn-sm"
+                      style={{ flex: 1 }}
+                      onClick={() => addLiveItemToCart(item)}
+                    >
+                      <Plus size={14} /> {inCartQty > 0 ? `In Cart (${inCartQty})` : 'Add to Cart'}
+                    </button>
+                    <a
+                      href={item.productUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="gc-btn gc-btn-ghost gc-btn-sm"
+                      title={`Open on ${item.storeName}`}
+                    >
+                      <ExternalLink size={13} />
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {liveResults.length > 0 && (
+            <div style={{ textAlign: 'center', marginTop: '1.15rem' }}>
+              <button
+                className="gc-btn gc-btn-primary"
+                disabled={liveLoading}
+                onClick={() => runLiveSearch(liveQuery, livePage + 1, true)}
+              >
+                {liveLoading ? 'Loading more…' : 'Load More Live Results'}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

@@ -24,6 +24,7 @@ jobs:
       - name: Refresh UK Grocery Prices
         env:
           ENABLE_LIVE_FETCH: '1'
+          EXPAND_LIVE_CATALOG: '1'
         run: node scripts/update-grocery-prices.mjs
 
       - name: Commit & push daily price update

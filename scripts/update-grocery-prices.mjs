@@ -1529,6 +1529,86 @@ async function fetchOpenFoodFactsImage(query) {
   }
 }
 
+// Live catalog expansion queries: pulls real Sainsbury's & Aldi UK products daily
+const LIVE_CATALOG_QUERIES = [
+  { q: 'chicken', category: 'Meat & Fish', emoji: '🍗', limit: 12 },
+  { q: 'beef', category: 'Meat & Fish', emoji: '🥩', limit: 12 },
+  { q: 'salmon', category: 'Meat & Fish', emoji: '🐟', limit: 12 },
+  { q: 'pork sausages', category: 'Meat & Fish', emoji: '🌭', limit: 12 },
+  { q: 'milk', category: 'Dairy & Eggs', emoji: '🥛', limit: 12 },
+  { q: 'cheddar cheese', category: 'Dairy & Eggs', emoji: '🧀', limit: 12 },
+  { q: 'yogurt', category: 'Dairy & Eggs', emoji: '🥣', limit: 12 },
+  { q: 'bread', category: 'Bakery', emoji: '🍞', limit: 12 },
+  { q: 'apples', category: 'Fresh Produce', emoji: '🍎', limit: 12 },
+  { q: 'tomatoes', category: 'Fresh Produce', emoji: '🍅', limit: 12 },
+  { q: 'pasta', category: 'Pantry & Tins', emoji: '🍝', limit: 12 },
+  { q: 'rice', category: 'Pantry & Tins', emoji: '🍚', limit: 12 },
+  { q: 'cereal', category: 'Breakfast & Snacks', emoji: '🥣', limit: 12 },
+  { q: 'chocolate', category: 'Breakfast & Snacks', emoji: '🍫', limit: 12 },
+  { q: 'coffee', category: 'Drinks', emoji: '☕', limit: 12 },
+  { q: 'orange juice', category: 'Drinks', emoji: '🍊', limit: 12 },
+  { q: 'frozen pizza', category: 'Frozen', emoji: '🍕', limit: 12 },
+  { q: 'laundry', category: 'Household', emoji: '🧺', limit: 12 },
+];
+
+async function fetchLiveSainsburysBatch(query, limit = 12) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    const url = `https://www.sainsburys.co.uk/groceries-api/gol-services/product/v1/product?filter[keyword]=${encodeURIComponent(
+      query
+    )}&page_number=1&page_size=${limit}`;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        Accept: 'application/json',
+      },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data?.products || [];
+  } catch {
+    return [];
+  }
+}
+
+async function fetchLiveAldiBatch(query, limit = 12) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    const url = `https://api.aldi.co.uk/v3/product-search?currency=GBP&serviceType=walk-in&q=${encodeURIComponent(
+      query
+    )}&limit=${limit}&offset=0`;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        Accept: 'application/json',
+      },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data?.data || [];
+  } catch {
+    return [];
+  }
+}
+
+function makeEmptyPrices() {
+  return {
+    asda: null,
+    tesco: null,
+    tesco_express: null,
+    sainsburys: null,
+    aldi: null,
+    lidl: null,
+    waitrose: null,
+  };
+}
+
 /**
  * Optional live check against Sainsbury's public product search JSON endpoint.
  */
@@ -1661,14 +1741,140 @@ async function main() {
     });
   }
 
+  // Expand catalog with live Sainsbury's & Aldi UK products (when EXPAND_LIVE_CATALOG=1 or ENABLE_LIVE_FETCH=1)
+  const expandLive = process.env.EXPAND_LIVE_CATALOG === '1' || enableLiveFetch;
+  const seenIds = new Set(products.map((p) => p.id));
+  const seenNames = new Set(products.map((p) => p.name.toLowerCase()));
+  let liveCatalogAdded = 0;
+
+  if (expandLive) {
+    for (const qItem of LIVE_CATALOG_QUERIES) {
+      const [sBatch, aBatch] = await Promise.all([
+        fetchLiveSainsburysBatch(qItem.q, qItem.limit),
+        fetchLiveAldiBatch(qItem.q, qItem.limit),
+      ]);
+
+      for (const p of sBatch.slice(0, 8)) {
+        const retail = Number(p?.retail_price?.price);
+        if (!Number.isFinite(retail) || retail <= 0 || !p?.name) continue;
+        const id = `sainsburys-${p.product_uid || p.sainId}`;
+        const nameKey = p.name.toLowerCase();
+        if (seenIds.has(id) || seenNames.has(nameKey)) continue;
+        seenIds.add(id);
+        seenNames.add(nameKey);
+
+        const nectar = Number(p?.nectar_price?.retail_price);
+        const firstPromo = Array.isArray(p?.promotions) ? p.promotions[0] : null;
+        const origPrice = Number(firstPromo?.original_price);
+        const storeEntry = {
+          regular: Number((Number.isFinite(origPrice) && origPrice > retail ? origPrice : retail).toFixed(2)),
+          liveSynced: true,
+        };
+        if (Number.isFinite(nectar) && nectar > 0 && nectar < retail) {
+          storeEntry.loyalty = Number(nectar.toFixed(2));
+          storeEntry.loyaltyTag = 'Nectar';
+          storeEntry.promo = firstPromo?.strap_line || 'Nectar Price';
+        } else if (Number.isFinite(origPrice) && origPrice > retail) {
+          storeEntry.loyalty = Number(retail.toFixed(2));
+          storeEntry.loyaltyTag = 'Promo';
+          storeEntry.promo = firstPromo?.strap_line || `Was £${origPrice.toFixed(2)}`;
+        } else if (firstPromo?.strap_line) {
+          storeEntry.promo = firstPromo.strap_line;
+        }
+
+        let img = p.image || null;
+        if (img && img.startsWith('https://')) {
+          img = img.replace(/\/image\.jpg(\?.*)?$/i, '/1/640x640.jpg');
+        }
+        const brandName = p.attributes?.brand?.[0] || "Sainsbury's";
+        const prices = makeEmptyPrices();
+        prices.sainsburys = storeEntry;
+
+        products.push({
+          id,
+          name: p.name,
+          brand: brandName,
+          isBranded: !brandName.toLowerCase().includes('sainsbury'),
+          isExclusive: brandName.toLowerCase().includes('sainsbury'),
+          unit: p?.unit_price?.price
+            ? `£${Number(p.unit_price.price).toFixed(2)}/${p.unit_price.measure || 'unit'}`
+            : '1 item',
+          category: qItem.category,
+          emoji: qItem.emoji,
+          searchQuery: p.name,
+          ...(img ? { imageUrl: img } : {}),
+          prices,
+        });
+        liveCatalogAdded++;
+      }
+
+      for (const p of aBatch.slice(0, 8)) {
+        const pence = Number(p?.price?.amountRelevant ?? p?.price?.amount);
+        if (!Number.isFinite(pence) || pence <= 0 || !p?.name) continue;
+        const id = `aldi-${p.sku}`;
+        const fullName =
+          p.brandName && !String(p.name).toLowerCase().includes(String(p.brandName).toLowerCase())
+            ? `${p.brandName} ${p.name}`
+            : p.name;
+        const nameKey = fullName.toLowerCase();
+        if (seenIds.has(id) || seenNames.has(nameKey)) continue;
+        seenIds.add(id);
+        seenNames.add(nameKey);
+
+        const assetUrl = p?.assets?.[0]?.url;
+        const img =
+          assetUrl && assetUrl.startsWith('https://')
+            ? assetUrl
+                .replace('{width}', '500')
+                .replace('{slug}', encodeURIComponent(p.urlSlugText || 'product'))
+            : null;
+        const promo =
+          p?.price?.savingsDisplay ||
+          (p?.price?.wasPriceDisplay ? `Was ${p.price.wasPriceDisplay}` : undefined) ||
+          p?.badges?.[0]?.label ||
+          undefined;
+
+        const prices = makeEmptyPrices();
+        prices.aldi = {
+          regular: Number((pence / 100).toFixed(2)),
+          ...(promo ? { promo } : {}),
+          liveSynced: true,
+        };
+
+        products.push({
+          id,
+          name: fullName,
+          brand: p.brandName || 'Aldi',
+          isBranded: Boolean(p.brandName),
+          isExclusive: true,
+          unit: p.sellingSize || p?.price?.comparisonDisplay || '1 item',
+          category: qItem.category,
+          emoji: qItem.emoji,
+          searchQuery: fullName,
+          ...(img ? { imageUrl: img } : {}),
+          prices,
+        });
+        liveCatalogAdded++;
+      }
+    }
+  } else if (previousData?.products) {
+    // Preserve previously synced live catalog items when running offline
+    for (const prevP of previousData.products) {
+      if (!seenIds.has(prevP.id)) {
+        seenIds.add(prevP.id);
+        products.push(prevP);
+      }
+    }
+  }
+
   const now = new Date();
   const payload = {
-    schemaVersion: 2,
+    schemaVersion: 3,
     currency: 'GBP',
     symbol: '£',
     lastUpdated: now.toISOString(),
     updateSchedule: 'Daily 06:00 UK (GitHub Actions)',
-    liveSyncedItems: liveUpdatedCount,
+    liveSyncedItems: liveUpdatedCount + liveCatalogAdded,
     stores: STORES,
     products,
   };
