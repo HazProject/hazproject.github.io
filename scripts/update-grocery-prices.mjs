@@ -1529,26 +1529,80 @@ async function fetchOpenFoodFactsImage(query) {
   }
 }
 
-// Live catalog expansion queries: pulls real Sainsbury's & Aldi UK products daily
+// Comprehensive UK supermarket aisle queries (~1,000+ real products refreshed daily)
 const LIVE_CATALOG_QUERIES = [
-  { q: 'chicken', category: 'Meat & Fish', emoji: '🍗', limit: 12 },
-  { q: 'beef', category: 'Meat & Fish', emoji: '🥩', limit: 12 },
-  { q: 'salmon', category: 'Meat & Fish', emoji: '🐟', limit: 12 },
-  { q: 'pork sausages', category: 'Meat & Fish', emoji: '🌭', limit: 12 },
-  { q: 'milk', category: 'Dairy & Eggs', emoji: '🥛', limit: 12 },
-  { q: 'cheddar cheese', category: 'Dairy & Eggs', emoji: '🧀', limit: 12 },
-  { q: 'yogurt', category: 'Dairy & Eggs', emoji: '🥣', limit: 12 },
-  { q: 'bread', category: 'Bakery', emoji: '🍞', limit: 12 },
+  // Meat & Fish
+  { q: 'chicken', category: 'Meat & Fish', emoji: '🍗', limit: 24 },
+  { q: 'beef', category: 'Meat & Fish', emoji: '🥩', limit: 16 },
+  { q: 'pork', category: 'Meat & Fish', emoji: '🥓', limit: 16 },
+  { q: 'lamb', category: 'Meat & Fish', emoji: '🥩', limit: 12 },
+  { q: 'sausages', category: 'Meat & Fish', emoji: '🌭', limit: 12 },
+  { q: 'bacon', category: 'Meat & Fish', emoji: '🥓', limit: 12 },
+  { q: 'salmon', category: 'Meat & Fish', emoji: '🐟', limit: 16 },
+  { q: 'cod', category: 'Meat & Fish', emoji: '🐟', limit: 12 },
+  { q: 'prawns', category: 'Meat & Fish', emoji: '🦐', limit: 12 },
+  { q: 'tuna', category: 'Meat & Fish', emoji: '🐟', limit: 12 },
+  // Dairy & Eggs
+  { q: 'milk', category: 'Dairy & Eggs', emoji: '🥛', limit: 16 },
+  { q: 'oat milk', category: 'Dairy & Eggs', emoji: '🌾', limit: 12 },
+  { q: 'butter', category: 'Dairy & Eggs', emoji: '🧈', limit: 16 },
+  { q: 'cheddar', category: 'Dairy & Eggs', emoji: '🧀', limit: 16 },
+  { q: 'mozzarella', category: 'Dairy & Eggs', emoji: '🧀', limit: 12 },
+  { q: 'eggs', category: 'Dairy & Eggs', emoji: '🥚', limit: 12 },
+  { q: 'yogurt', category: 'Dairy & Eggs', emoji: '🥣', limit: 16 },
+  { q: 'cream', category: 'Dairy & Eggs', emoji: '🥛', limit: 12 },
+  // Fresh Produce
   { q: 'apples', category: 'Fresh Produce', emoji: '🍎', limit: 12 },
-  { q: 'tomatoes', category: 'Fresh Produce', emoji: '🍅', limit: 12 },
-  { q: 'pasta', category: 'Pantry & Tins', emoji: '🍝', limit: 12 },
-  { q: 'rice', category: 'Pantry & Tins', emoji: '🍚', limit: 12 },
-  { q: 'cereal', category: 'Breakfast & Snacks', emoji: '🥣', limit: 12 },
-  { q: 'chocolate', category: 'Breakfast & Snacks', emoji: '🍫', limit: 12 },
-  { q: 'coffee', category: 'Drinks', emoji: '☕', limit: 12 },
+  { q: 'bananas', category: 'Fresh Produce', emoji: '🍌', limit: 12 },
+  { q: 'strawberries', category: 'Fresh Produce', emoji: '🍓', limit: 12 },
+  { q: 'grapes', category: 'Fresh Produce', emoji: '🍇', limit: 12 },
+  { q: 'potatoes', category: 'Fresh Produce', emoji: '🥔', limit: 16 },
+  { q: 'tomatoes', category: 'Fresh Produce', emoji: '🍅', limit: 16 },
+  { q: 'carrots', category: 'Fresh Produce', emoji: '🥕', limit: 12 },
+  { q: 'broccoli', category: 'Fresh Produce', emoji: '🥦', limit: 12 },
+  { q: 'onions', category: 'Fresh Produce', emoji: '🧅', limit: 12 },
+  { q: 'salad', category: 'Fresh Produce', emoji: '🥗', limit: 16 },
+  { q: 'mushrooms', category: 'Fresh Produce', emoji: '🍄', limit: 12 },
+  { q: 'avocado', category: 'Fresh Produce', emoji: '🥑', limit: 12 },
+  // Bakery
+  { q: 'bread', category: 'Bakery', emoji: '🍞', limit: 16 },
+  { q: 'wraps', category: 'Bakery', emoji: '🌯', limit: 12 },
+  { q: 'bagels', category: 'Bakery', emoji: '🥯', limit: 12 },
+  { q: 'croissants', category: 'Bakery', emoji: '🥐', limit: 12 },
+  // Pantry & Tins
+  { q: 'pasta', category: 'Pantry & Tins', emoji: '🍝', limit: 16 },
+  { q: 'rice', category: 'Pantry & Tins', emoji: '🍚', limit: 16 },
+  { q: 'noodles', category: 'Pantry & Tins', emoji: '🍜', limit: 12 },
+  { q: 'baked beans', category: 'Pantry & Tins', emoji: '🥫', limit: 12 },
+  { q: 'soup', category: 'Pantry & Tins', emoji: '🥣', limit: 12 },
+  { q: 'olive oil', category: 'Pantry & Tins', emoji: '🫒', limit: 12 },
+  { q: 'pasta sauce', category: 'Pantry & Tins', emoji: '🍝', limit: 12 },
+  { q: 'ketchup', category: 'Pantry & Tins', emoji: '🍅', limit: 12 },
+  // Breakfast & Snacks
+  { q: 'cereal', category: 'Breakfast & Snacks', emoji: '🥣', limit: 16 },
+  { q: 'porridge oats', category: 'Breakfast & Snacks', emoji: '🌾', limit: 12 },
+  { q: 'crisps', category: 'Breakfast & Snacks', emoji: '🥔', limit: 16 },
+  { q: 'chocolate', category: 'Breakfast & Snacks', emoji: '🍫', limit: 16 },
+  { q: 'biscuits', category: 'Breakfast & Snacks', emoji: '🍪', limit: 16 },
+  // Drinks
+  { q: 'coffee', category: 'Drinks', emoji: '☕', limit: 16 },
+  { q: 'tea bags', category: 'Drinks', emoji: '🫖', limit: 12 },
   { q: 'orange juice', category: 'Drinks', emoji: '🍊', limit: 12 },
-  { q: 'frozen pizza', category: 'Frozen', emoji: '🍕', limit: 12 },
-  { q: 'laundry', category: 'Household', emoji: '🧺', limit: 12 },
+  { q: 'cola', category: 'Drinks', emoji: '🥤', limit: 12 },
+  { q: 'sparkling water', category: 'Drinks', emoji: '💧', limit: 12 },
+  // Frozen
+  { q: 'frozen pizza', category: 'Frozen', emoji: '🍕', limit: 16 },
+  { q: 'frozen chips', category: 'Frozen', emoji: '🍟', limit: 12 },
+  { q: 'ice cream', category: 'Frozen', emoji: '🍨', limit: 16 },
+  { q: 'frozen vegetables', category: 'Frozen', emoji: '🫛', limit: 12 },
+  // Household
+  { q: 'toilet roll', category: 'Household', emoji: '🧻', limit: 12 },
+  { q: 'kitchen roll', category: 'Household', emoji: '🧻', limit: 12 },
+  { q: 'laundry', category: 'Household', emoji: '🧺', limit: 16 },
+  { q: 'washing up liquid', category: 'Household', emoji: '🫧', limit: 12 },
+  { q: 'dishwasher tablets', category: 'Household', emoji: '🍽️', limit: 12 },
+  { q: 'shower gel', category: 'Household', emoji: '🧴', limit: 12 },
+  { q: 'toothpaste', category: 'Household', emoji: '🪥', limit: 12 },
 ];
 
 async function fetchLiveSainsburysBatch(query, limit = 12) {
@@ -1748,13 +1802,22 @@ async function main() {
   let liveCatalogAdded = 0;
 
   if (expandLive) {
-    for (const qItem of LIVE_CATALOG_QUERIES) {
-      const [sBatch, aBatch] = await Promise.all([
-        fetchLiveSainsburysBatch(qItem.q, qItem.limit),
-        fetchLiveAldiBatch(qItem.q, qItem.limit),
-      ]);
+    // Run in parallel chunks of 6 so all 60+ aisle queries finish in ~15-20s
+    const CHUNK = 6;
+    for (let i = 0; i < LIVE_CATALOG_QUERIES.length; i += CHUNK) {
+      const slice = LIVE_CATALOG_QUERIES.slice(i, i + CHUNK);
+      const batchResults = await Promise.all(
+        slice.map(async (qItem) => {
+          const [sBatch, aBatch] = await Promise.all([
+            fetchLiveSainsburysBatch(qItem.q, qItem.limit),
+            fetchLiveAldiBatch(qItem.q, qItem.limit),
+          ]);
+          return { qItem, sBatch, aBatch };
+        })
+      );
 
-      for (const p of sBatch.slice(0, 8)) {
+      for (const { qItem, sBatch, aBatch } of batchResults) {
+      for (const p of sBatch.slice(0, qItem.limit)) {
         const retail = Number(p?.retail_price?.price);
         if (!Number.isFinite(retail) || retail <= 0 || !p?.name) continue;
         const id = `sainsburys-${p.product_uid || p.sainId}`;
@@ -1808,7 +1871,7 @@ async function main() {
         liveCatalogAdded++;
       }
 
-      for (const p of aBatch.slice(0, 8)) {
+      for (const p of aBatch.slice(0, qItem.limit)) {
         const pence = Number(p?.price?.amountRelevant ?? p?.price?.amount);
         if (!Number.isFinite(pence) || pence <= 0 || !p?.name) continue;
         const id = `aldi-${p.sku}`;
@@ -1855,6 +1918,7 @@ async function main() {
           prices,
         });
         liveCatalogAdded++;
+      }
       }
     }
   } else if (previousData?.products) {
