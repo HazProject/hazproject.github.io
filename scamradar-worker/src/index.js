@@ -203,7 +203,19 @@ async function handlePhoneScan(request, apiKey, origin) {
 }
 
 async function handleRentalScan(request, apiKey, origin) {
-  const body = await request.json().catch(() => ({}));
+  const url = new URL(request.url);
+  let body = {};
+  if (request.method === 'POST') {
+    body = await request.json().catch(() => ({}));
+  } else {
+    body = {
+      propertyName: url.searchParams.get('propertyName') || '',
+      area: url.searchParams.get('area') || '',
+      bankAccount: url.searchParams.get('bankAccount') || '',
+      phone: url.searchParams.get('phone') || '',
+      agentName: url.searchParams.get('agentName') || '',
+    };
+  }
   const prop = String(body.propertyName || '').trim();
   const area = String(body.area || '').trim();
   const bankDigits = String(body.bankAccount || '').replace(/\D/g, '');
@@ -309,7 +321,7 @@ export default {
     }
 
     try {
-      if (url.pathname === '/api/rental' && request.method === 'POST') {
+      if (url.pathname === '/api/rental') {
         return await handleRentalScan(request, apiKey, origin);
       }
       if (url.pathname === '/api/scan' || url.pathname === '/') {

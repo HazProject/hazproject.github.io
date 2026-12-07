@@ -69,11 +69,9 @@ export default function ScamRadar() {
   const [countryCode, setCountryCode] = useState('+60');
   const [phoneInput, setPhoneInput] = useState('');
 
-  // Engine settings (built-in Cloudflare Worker works out of the box with zero API key!)
+  // Built-in Cloudflare Worker works out of the box with zero API key!
   const [serperKey, setSerperKey] = useState(() => localStorage.getItem(STORAGE_KEYS.serper) || '');
-  const [workerUrl, setWorkerUrl] = useState(
-    () => localStorage.getItem(STORAGE_KEYS.worker) || DEFAULT_WORKER_URL
-  );
+  const [workerUrl, setWorkerUrl] = useState(DEFAULT_WORKER_URL);
   const [geminiKey, setGeminiKey] = useState(() => localStorage.getItem(STORAGE_KEYS.gemini) || '');
   const [showSettings, setShowSettings] = useState(false);
   const [draftSerper, setDraftSerper] = useState('');

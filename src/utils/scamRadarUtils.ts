@@ -328,16 +328,16 @@ export async function searchWebAutoFetch(
     .slice(0, 4);
   const gl = COUNTRY_TO_GL[phone.country.code] || 'my';
 
-  // 1. Prefer Cloudflare Worker backend if configured
+  // 1. Prefer Cloudflare Worker backend (simple GET avoids CORS preflight issues)
   const workerUrl = (options.workerUrl || '').trim().replace(/\/+$/, '');
   if (workerUrl) {
     try {
-      const endpoint = workerUrl.endsWith('/api/scan') ? workerUrl : `${workerUrl}/api/scan`;
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ variants: coreVariants, gl }),
+      const base = workerUrl.replace(/\/api\/(scan|rental)$/, '');
+      const params = new URLSearchParams({
+        variants: coreVariants.join(','),
+        gl,
       });
+      const res = await fetch(`${base}/api/scan?${params.toString()}`);
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         return { hits: [], error: errData.error || `Worker returned HTTP ${res.status}` };
@@ -1076,22 +1076,19 @@ export async function searchRentalScamAndHomestay(
   input: RentalCheckInput,
   options: { workerUrl?: string; serperKey?: string }
 ): Promise<{ homestayHits: RentalScanHit[]; scamHits: RentalScanHit[]; error?: string }> {
-  // 1. Prefer Cloudflare Worker /api/rental if configured
+  // 1. Prefer Cloudflare Worker /api/rental (simple GET avoids CORS preflight issues)
   const workerUrl = (options.workerUrl || '').trim().replace(/\/+$/, '');
   if (workerUrl) {
     try {
       const base = workerUrl.replace(/\/api\/(scan|rental)$/, '');
-      const res = await fetch(`${base}/api/rental`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          propertyName: input.propertyName,
-          area: input.area,
-          phone: input.phone,
-          bankAccount: input.bankAccount,
-          agentName: input.agentName,
-        }),
+      const params = new URLSearchParams({
+        propertyName: input.propertyName,
+        area: input.area,
+        phone: input.phone,
+        bankAccount: input.bankAccount,
+        agentName: input.agentName,
       });
+      const res = await fetch(`${base}/api/rental?${params.toString()}`);
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         return { homestayHits: [], scamHits: [], error: errData.error || `Worker HTTP ${res.status}` };
