@@ -1,6 +1,6 @@
 {
-  "versionCode": 118,
-  "versionName": "1.0.0-beta.19",
+  "versionCode": 119,
+  "versionName": "1.0.0-beta.20",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed OLED background animations (Midnight Fireflies, Starfield, Sakura, Matrix, etc.) disappearing in Always-On Display — they now stay smoothly glowing above the AOD veil using your accent colour\n• Crisp bright Dot Matrix clock, Moon/Sun, Battery & Date in AOD"
+  "notes": "• Restored top-right Notification Bell with unread badge & all 5 Music Visualizers (Spectrum, Vinyl, Minimal, Cassette, Ring)\n• Instant single-tap wake out of Always-On Display (when Rear PIN is off) so camera lens rings, Camera icon, Gamepad icon, Notification Bell & Music swipe appear immediately\n• Fixed Persistent Edge Light (While Unread) so the rear OLED stays lit even when Always-On Display is off or after the notification lock expires, until you check or clear notifications"
 }
