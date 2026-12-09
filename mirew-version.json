@@ -1,6 +1,6 @@
 {
-  "versionCode": 113,
-  "versionName": "1.0.0-beta.14",
+  "versionCode": 114,
+  "versionName": "1.0.0-beta.15",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Enabled silky 60fps frame pacing on the Xiaomi 17 Pro LTPO rear OLED (preferredRefreshRate = 60Hz + dynamic requestedFrameRate while animating, auto-idling when static)\n• Restored centered 3-zone custom clocks (Dot Matrix Celestial Sun/Moon, HUD Cyber, Minimal, Split Bold)\n• 12 OLED Edge Light Effects & 3 streamlined AI Reply tones"
+  "notes": "• Persistent Edge Light ('While Unread') now keeps the rear screen lit even when Always-On Display is OFF — stays glowing until you check, reply, or clear the notification (respects Pocket Mode)\n• Silky 60fps LTPO frame pacing & centered custom clocks"
 }
