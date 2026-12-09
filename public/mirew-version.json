@@ -1,6 +1,6 @@
 {
-  "versionCode": 115,
-  "versionName": "1.0.0-beta.16",
+  "versionCode": 116,
+  "versionName": "1.0.0-beta.17",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed HyperOS turning off the rear screen on power-button lock when Always-On Display is OFF: MiRew now automatically relights & holds the rear screen awake for your 'While Unread' Edge Light until you check/clear notifications\n• Silky 60fps LTPO frame pacing & 12 OLED Edge Light Effects"
+  "notes": "• Restored your Dot Matrix Celestial Sun/Moon clock (and HUD Cyber, Minimal, Split Bold clocks) in both awake & Always-On Display\n• Persistent Edge Light ('While Unread') + 12 OLED Edge Light Effects + 60fps pacing"
 }
