@@ -549,7 +549,7 @@ export default function MiRew() {
           ← Back to Projects
         </button>
         <div className="mr-nav-right">
-          <span className="mr-pill-tag"><strong>v1.0.0-beta.24</strong></span>
+          <span className="mr-pill-tag"><strong>v1.0.0-beta.25</strong></span>
           <span className="mr-pill-tag"><strong>Xiaomi 17 Pro</strong> · Rear OLED</span>
           <span className="mr-pill-tag">Shizuku · No Root</span>
         </div>
@@ -605,7 +605,7 @@ export default function MiRew() {
 
           <div className="mr-cta-row">
             <a className="mr-btn-primary" href="/MiRew.apk" download="MiRew.apk">
-              ↓ Download v1.0.0-beta.24
+              ↓ Download v1.0.0-beta.25
             </a>
             <button
               className="mr-btn-secondary"
@@ -616,7 +616,7 @@ export default function MiRew() {
           </div>
 
           <div className="mr-meta-strip">
-            <span>● v1.0.0-beta.24 (Beta)</span>
+            <span>● v1.0.0-beta.25 (Beta)</span>
             <span>● In-App OTA Auto-Updater</span>
             <span>● 10 OLED Backgrounds &amp; 8 Charge FX</span>
             <span>● Front-Screen Touch Guard</span>
@@ -834,10 +834,10 @@ export default function MiRew() {
         <div className="mr-footer-cta">
           <div>
             <h3>Ready to upgrade your rear screen?</h3>
-            <p>v1.0.0-beta.24 · Xiaomi 17 Pro · Matte OLED · In-App Update Alerts · Zero Bloat</p>
+            <p>v1.0.0-beta.25 · Xiaomi 17 Pro · Matte OLED · In-App Update Alerts · Zero Bloat</p>
           </div>
           <a className="mr-btn-primary" href="/MiRew.apk" download="MiRew.apk">
-            ↓ Download v1.0.0-beta.24
+            ↓ Download v1.0.0-beta.25
           </a>
         </div>
 

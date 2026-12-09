@@ -1,6 +1,6 @@
 {
-  "versionCode": 123,
-  "versionName": "1.0.0-beta.24",
+  "versionCode": 124,
+  "versionName": "1.0.0-beta.25",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed Home Screen Camera Lens Rings not appearing (RingOwners always returned 2 placeholder slots so the draw check was skipped — now always renders live Battery accent ring on top lens + Volume white ring on bottom lens on Home!)"
+  "notes": "• NEW Edge Light Effect — Notification Orbits (13 total effects!): spawns one glowing colour-matched comet per unread notification (up to 10 simultaneously), each orbiting in its own app's exact brand colour (WhatsApp green, Instagram pink, Snapchat yellow, Telegram blue, etc.)!"
 }
