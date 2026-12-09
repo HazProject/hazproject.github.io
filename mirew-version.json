@@ -1,6 +1,6 @@
 {
-  "versionCode": 119,
-  "versionName": "1.0.0-beta.20",
+  "versionCode": 120,
+  "versionName": "1.0.0-beta.21",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Restored top-right Notification Bell with unread badge & all 5 Music Visualizers (Spectrum, Vinyl, Minimal, Cassette, Ring)\n• Instant single-tap wake out of Always-On Display (when Rear PIN is off) so camera lens rings, Camera icon, Gamepad icon, Notification Bell & Music swipe appear immediately\n• Fixed Persistent Edge Light (While Unread) so the rear OLED stays lit even when Always-On Display is off or after the notification lock expires, until you check or clear notifications"
+  "notes": "• Restored your exact original MiRew rear layout from before beta.12: filled Notification Bell with top-left accent badge, Clock-first pager (readoutGone = true), Control Center theme sync, and Brain Trick gravity/shake sensor\n• Fixed Music page & peeking vinyl record syncing automatically on rear resume/wake (especially right after an OTA update) and restored exact custom Media Visualizer rendering"
 }
