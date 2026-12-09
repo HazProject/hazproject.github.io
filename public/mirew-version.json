@@ -1,6 +1,6 @@
 {
-  "versionCode": 111,
-  "versionName": "1.0.0-beta.12",
+  "versionCode": 112,
+  "versionName": "1.0.0-beta.13",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• New Notification Edge Light setting: Off, 2s Flash, or While Unread (stays glowing continuously in the app's colour until you clear/reply)\n• Removed the hidden 'Fun' submenu — Table Lights & CRT Screen now live directly in Effects & Lighting\n• Redesigned General Settings into clean, professional titled cards"
+  "notes": "• Added 12 distinct OLED Edge Light Effects: Neon Pulse, Chasing Comet, Dual Orbit, Rainbow Spectrum, Cyber Scanner, Heartbeat, Strobe Alert, Sparkle Rim, Audio Wave, Corner HUD, Fire Edge, and Matrix Dots (with live preview!)\n• Simplified AI Smart Reply tones to 3 clean pills: Casual, Polite, and Short"
 }
