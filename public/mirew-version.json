@@ -1,6 +1,6 @@
 {
-  "versionCode": 124,
-  "versionName": "1.0.0-beta.25",
+  "versionCode": 125,
+  "versionName": "1.0.0-beta.26",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• NEW Edge Light Effect — Notification Orbits (13 total effects!): spawns one glowing colour-matched comet per unread notification (up to 10 simultaneously), each orbiting in its own app's exact brand colour (WhatsApp green, Instagram pink, Snapchat yellow, Telegram blue, etc.)!"
+  "notes": "• Brain Trick: Crazy Mind expanded to 100 interactive visual trick-puzzle levels (80 brand-new levels across 9 mechanics including drag, uncover, merge, multi-step, suspect scanner, and phone-shake!)\n• Beating Level 100 now shows a permanent 'All 100 Levels Cleared — More Levels Coming Soon!' screen instead of resetting your progress\n• Moved ✕ EXIT to the top-left of the game HUD (400px+ away from the top-right Notification Bell) + added a 420ms exit-touch guard so closing the game never opens Notifications"
 }
