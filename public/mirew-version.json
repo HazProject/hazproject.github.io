@@ -1,6 +1,6 @@
 {
-  "versionCode": 112,
-  "versionName": "1.0.0-beta.13",
+  "versionCode": 113,
+  "versionName": "1.0.0-beta.14",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Added 12 distinct OLED Edge Light Effects: Neon Pulse, Chasing Comet, Dual Orbit, Rainbow Spectrum, Cyber Scanner, Heartbeat, Strobe Alert, Sparkle Rim, Audio Wave, Corner HUD, Fire Edge, and Matrix Dots (with live preview!)\n• Simplified AI Smart Reply tones to 3 clean pills: Casual, Polite, and Short"
+  "notes": "• Enabled silky 60fps frame pacing on the Xiaomi 17 Pro LTPO rear OLED (preferredRefreshRate = 60Hz + dynamic requestedFrameRate while animating, auto-idling when static)\n• Restored centered 3-zone custom clocks (Dot Matrix Celestial Sun/Moon, HUD Cyber, Minimal, Split Bold)\n• 12 OLED Edge Light Effects & 3 streamlined AI Reply tones"
 }
