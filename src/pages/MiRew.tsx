@@ -566,10 +566,11 @@ export default function MiRew() {
             MiRew<span>.</span>
           </h1>
           <p className="mr-subtitle">
-            Turn the Xiaomi 17 Pro rear OLED into a matte industrial hardware instrument.
-            Live celestial dot-matrix clocks, 10 battery-friendly OLED animations, 8 smart charging
-            modes, synced music visualizers, instant AI Smart Replies, and Brain Trick visual
-            puzzles — zero root required.
+            Turn the Xiaomi 17 Pro rear OLED into a silky 60fps matte industrial hardware
+            instrument. Live celestial dot-matrix clocks, camera lens Battery &amp; Volume rings,
+            13 edge light effects including multi-colour Notification Orbits, 10 OLED background
+            animations, 8 smart charging modes, synced music &amp; YouTube controls, AI Smart
+            Replies, and 100-level Brain Trick puzzles — zero root required.
           </p>
 
           {/* Interactive Live Theme & Hardware Finish Switcher */}
@@ -617,9 +618,9 @@ export default function MiRew() {
 
           <div className="mr-meta-strip">
             <span>● v1.0.0-beta.26 (Beta)</span>
-            <span>● In-App OTA Auto-Updater</span>
-            <span>● 10 OLED Backgrounds &amp; 8 Charge FX</span>
-            <span>● Front-Screen Touch Guard</span>
+            <span>● 60fps LTPO &amp; In-App OTA</span>
+            <span>● 13 Edge Lights + Notification Orbits</span>
+            <span>● 100-Level Brain Trick</span>
           </div>
         </div>
 
@@ -695,46 +696,51 @@ export default function MiRew() {
         <div className="mr-bento">
           <div className="mr-card wide">
             <div className="mr-card-icon">✦</div>
-            <h3>AI Smart Replies on the Rear Screen</h3>
+            <h3>AI Smart Replies &amp; 13 OLED Edge Light Effects</h3>
             <p>
               Tap or swipe down on any incoming WhatsApp, Telegram, or Instagram banner — or tap the
-              unified Notification Bell badge — to pick from 6 contextual tap-to-send replies across
-              7 tones. Works free with zero API key, or drop in a free Gemini key for 0.4s Gemini 2.5 Flash.
+              unified Notification Bell badge — to send contextual AI replies across 3 crisp tones
+              (Casual, Polite, Short) with free keyless AI or 0.4s Gemini 2.5 Flash. Pair with
+              13 edge light styles — including <strong>Notification Orbits</strong> (one glowing
+              comet per unread app in its own brand colour!) — plus <strong>While Unread</strong>
+              persistent lighting even with AOD off.
             </p>
             <div className="mr-chip-row">
+              <span className="mr-chip">Notification Orbits</span>
+              <span className="mr-chip">13 Edge Lights</span>
+              <span className="mr-chip">While Unread Mode</span>
               <span className="mr-chip">Gemini 2.5 Flash</span>
-              <span className="mr-chip">Free Keyless AI</span>
-              <span className="mr-chip">3 Tones</span>
-              <span className="mr-chip">12 Edge Lights</span>
-              <span className="mr-chip">Auto-Clear on Send</span>
+              <span className="mr-chip">3 Crisp Tones</span>
             </div>
           </div>
 
           <div className="mr-card">
             <div className="mr-card-icon">◐</div>
-            <h3>6 Clocks & Live Moon Phase</h3>
+            <h3>6 Clocks, Live Moon &amp; Camera Lens Rings</h3>
             <p>
-              Dot Matrix features a sparkling Day Sun on the left and a real-time astronomical Moon
-              phase + twinkling stars on the right. Switch between Dot Matrix, HUD Cyber, Minimal,
-              Split Bold, Classic, and Analog.
+              Dot Matrix features a sparkling Day Sun on the left and real-time astronomical Moon
+              phase on the right, framed by live hardware camera rings (Battery in your accent
+              colour on the top lens + Volume in white on the bottom lens) with instant tap-to-wake.
             </p>
             <div className="mr-chip-row">
+              <span className="mr-chip">Camera Lens Rings</span>
               <span className="mr-chip">Real Lunar Math</span>
-              <span className="mr-chip">3-Zone Layout</span>
+              <span className="mr-chip">60fps Smooth</span>
             </div>
           </div>
 
           <div className="mr-card">
             <div className="mr-card-icon">♫</div>
-            <h3>5 Music Visualizers</h3>
+            <h3>Always-Swipeable Music &amp; YouTube Player</h3>
             <p>
-              Auto-switches to Music the instant a track plays. Includes Vinyl, Square Cover,
-              curved-lyrics Spectrum EQ, Minimal Acoustic Ring, and Retro Cassette with full edge
-              volume & seek scrubbing.
+              Peeking vinyl disc stays ready on Home so you can swipe up anytime — with multi-session
+              YouTube, YouTube Music &amp; Spotify detection, 5 visualizers (Vinyl, Cover, Spectrum
+              EQ, Minimal, Cassette), synced lyrics, and edge volume &amp; seek scrubbing.
             </p>
             <div className="mr-chip-row">
-              <span className="mr-chip">Synced Lyrics</span>
-              <span className="mr-chip">Auto-Open</span>
+              <span className="mr-chip">Always Swipeable</span>
+              <span className="mr-chip">Multi-Session YouTube</span>
+              <span className="mr-chip">5 Visualizers</span>
             </div>
           </div>
 
@@ -757,40 +763,43 @@ export default function MiRew() {
             <div className="mr-card-icon">✧</div>
             <h3>10 Battery-Friendly OLED Animations</h3>
             <p>
-              True-black lightweight Canvas backgrounds with zero heavy GPU shaders: Starfield Warp,
-              Midnight Fireflies, Matrix Rain, Sakura Petals, Aurora Waves, Ember Sparks,
-              Constellation, Neon Pulse Grid, Shooting Stars, and Ambient Bokeh. Auto-pauses in AOD.
+              True-black lightweight 60fps Canvas backgrounds with zero heavy GPU shaders: Starfield
+              Warp, Midnight Fireflies, Matrix Rain, Sakura Petals, Aurora Waves, Ember Sparks,
+              Constellation, Neon Pulse Grid, Shooting Stars, and Ambient Bokeh — softly glowing even
+              in Always-On Display.
             </p>
             <div className="mr-chip-row">
               <span className="mr-chip">90% Pure Black</span>
-              <span className="mr-chip">Zero Shader Drain</span>
+              <span className="mr-chip">AOD Glow Support</span>
             </div>
           </div>
 
           <div className="mr-card">
             <div className="mr-card-icon">🧠</div>
-            <h3>Brain Trick — 20 Visual Puzzles</h3>
+            <h3>Brain Trick — 100 Visual Puzzles</h3>
             <p>
-              Crazy-Mind style interactive trick-puzzle game built natively for the rear OLED. Drag
-              objects, hide party mess from Mom, uncover hidden keys, shake your phone to drop
-              apples, and unlock 20 clever levels with built-in hints &amp; saved progress.
+              Crazy-Mind style interactive trick-puzzle game built natively for the rear OLED across
+              9 mechanics: drag tools, uncover secrets, scan suspects, merge items, and shake your
+              phone — 100 saved levels with hints &amp; a permanent 100/100 Coming Soon finale!
             </p>
             <div className="mr-chip-row">
+              <span className="mr-chip">100 Saved Levels</span>
               <span className="mr-chip">Drag &amp; Shake</span>
-              <span className="mr-chip">20 Saved Levels</span>
+              <span className="mr-chip">Coming Soon Finale</span>
             </div>
           </div>
 
           <div className="mr-card">
             <div className="mr-card-icon">⊞</div>
-            <h3>App Portal & Control Centre</h3>
+            <h3>App Portal, Privacy Guard &amp; Control Centre</h3>
             <p>
               Run YouTube, WhatsApp, or any installed app right on the rear screen with calibrated
-              250 DPI scaling, working Back gesture, 2s blazing neon edge glow, and optional PIN-free
-              instant access.
+              250 DPI scaling, working Back gesture, Front-Screen Touch Guard, hidden banner preview
+              privacy mode, and optional PIN-free instant access.
             </p>
             <div className="mr-chip-row">
-              <span className="mr-chip">Landscape Fixed</span>
+              <span className="mr-chip">Front Touch Guard</span>
+              <span className="mr-chip">Privacy Mode</span>
               <span className="mr-chip">4 Tile Styles</span>
             </div>
           </div>
