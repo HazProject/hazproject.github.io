@@ -1,6 +1,6 @@
 {
-  "versionCode": 114,
-  "versionName": "1.0.0-beta.15",
+  "versionCode": 115,
+  "versionName": "1.0.0-beta.16",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Persistent Edge Light ('While Unread') now keeps the rear screen lit even when Always-On Display is OFF — stays glowing until you check, reply, or clear the notification (respects Pocket Mode)\n• Silky 60fps LTPO frame pacing & centered custom clocks"
+  "notes": "• Fixed HyperOS turning off the rear screen on power-button lock when Always-On Display is OFF: MiRew now automatically relights & holds the rear screen awake for your 'While Unread' Edge Light until you check/clear notifications\n• Silky 60fps LTPO frame pacing & 12 OLED Edge Light Effects"
 }
