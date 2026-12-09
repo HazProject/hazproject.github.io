@@ -1,6 +1,6 @@
 {
-  "versionCode": 122,
-  "versionName": "1.0.0-beta.23",
+  "versionCode": 123,
+  "versionName": "1.0.0-beta.24",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Added Home Screen Camera Lens Rings: top camera lens shows live Battery ring in your accent colour and bottom camera lens shows live Volume ring in crisp white, seamlessly blending into Media rings when you swipe up\n• Fixed YouTube / YouTube Music detection & playback control: MediaWatcher now monitors ALL active media sessions simultaneously (not just index 0) and refreshes the active session right before every Play/Pause/Next/Prev tap"
+  "notes": "• Fixed Home Screen Camera Lens Rings not appearing (RingOwners always returned 2 placeholder slots so the draw check was skipped — now always renders live Battery accent ring on top lens + Volume white ring on bottom lens on Home!)"
 }
