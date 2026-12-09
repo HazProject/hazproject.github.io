@@ -1,6 +1,6 @@
 {
-  "versionCode": 110,
-  "versionName": "1.0.0-beta.11",
+  "versionCode": 111,
+  "versionName": "1.0.0-beta.12",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed tapping ✕ EXIT inside Brain Trick accidentally opening Notifications (game touches now take priority over notification pull & swallow the exit tap's release)\n• Brain Trick: 20 interactive visual trick-puzzle levels\n• 8 OLED Charging Animations & 10 OLED Background Animations"
+  "notes": "• New Notification Edge Light setting: Off, 2s Flash, or While Unread (stays glowing continuously in the app's colour until you clear/reply)\n• Removed the hidden 'Fun' submenu — Table Lights & CRT Screen now live directly in Effects & Lighting\n• Redesigned General Settings into clean, professional titled cards"
 }
