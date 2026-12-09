@@ -1,6 +1,6 @@
 {
-  "versionCode": 120,
-  "versionName": "1.0.0-beta.21",
+  "versionCode": 121,
+  "versionName": "1.0.0-beta.22",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Restored your exact original MiRew rear layout from before beta.12: filled Notification Bell with top-left accent badge, Clock-first pager (readoutGone = true), Control Center theme sync, and Brain Trick gravity/shake sensor\n• Fixed Music page & peeking vinyl record syncing automatically on rear resume/wake (especially right after an OTA update) and restored exact custom Media Visualizer rendering"
+  "notes": "• Media UI disc is now ALWAYS peeking at the bottom of your Home screen and ALWAYS swipeable up to the full Music player (even before playback starts — tap Play to resume your last player!)\n• Fixed YouTube / YouTube Music detection: MediaWatcher now prioritizes actively playing/buffering sessions over stale paused sessions and reads YouTube display title & channel subtitle metadata"
 }
