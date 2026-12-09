@@ -1,6 +1,6 @@
 {
-  "versionCode": 121,
-  "versionName": "1.0.0-beta.22",
+  "versionCode": 122,
+  "versionName": "1.0.0-beta.23",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Media UI disc is now ALWAYS peeking at the bottom of your Home screen and ALWAYS swipeable up to the full Music player (even before playback starts — tap Play to resume your last player!)\n• Fixed YouTube / YouTube Music detection: MediaWatcher now prioritizes actively playing/buffering sessions over stale paused sessions and reads YouTube display title & channel subtitle metadata"
+  "notes": "• Added Home Screen Camera Lens Rings: top camera lens shows live Battery ring in your accent colour and bottom camera lens shows live Volume ring in crisp white, seamlessly blending into Media rings when you swipe up\n• Fixed YouTube / YouTube Music detection & playback control: MediaWatcher now monitors ALL active media sessions simultaneously (not just index 0) and refreshes the active session right before every Play/Pause/Next/Prev tap"
 }
