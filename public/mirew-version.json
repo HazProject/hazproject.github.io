@@ -1,6 +1,6 @@
 {
-  "versionCode": 117,
-  "versionName": "1.0.0-beta.18",
+  "versionCode": 118,
+  "versionName": "1.0.0-beta.19",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed Always-On Display dark veil dimming the Dot Matrix clock, Moon/Sun, Battery, and Date — everything is now crisp and bright in AOD\n• Persistent Edge Light ('While Unread') + 12 OLED Edge Light Effects + 60fps pacing"
+  "notes": "• Fixed OLED background animations (Midnight Fireflies, Starfield, Sakura, Matrix, etc.) disappearing in Always-On Display — they now stay smoothly glowing above the AOD veil using your accent colour\n• Crisp bright Dot Matrix clock, Moon/Sun, Battery & Date in AOD"
 }
