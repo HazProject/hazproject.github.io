@@ -1,6 +1,6 @@
 {
-  "versionCode": 126,
-  "versionName": "1.0.0-beta.27",
+  "versionCode": 127,
+  "versionName": "1.0.0-beta.28",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Pushed both Home & Media Camera Lens Rings +10–11px outside the physical Leica lens bezel with a crisp glowing halo so the full Battery & Volume / Playback arcs are bright and unmistakable\n• Upgraded Notification Orbits with Saturn-style Asteroid Rings: groups notifications by app so each app has its own planet comet, and when the same app has 2+ unread notifications (e.g., 4 WhatsApp messages), a tilted Saturn ring with orbiting asteroid moons spins around that planet comet!"
+  "notes": "• Fixed rear screen randomly becoming unresponsive to touches/swipes after waking from Always-On Display (exitAod now immediately clears dial.isLocked & guardedAfterWake!)\n• Hardened multi-session MediaWatcher with thread-safe CopyOnWriteArrayList + @Synchronized session watching so it never crashes in the background"
 }
