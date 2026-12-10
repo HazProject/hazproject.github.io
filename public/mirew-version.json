@@ -1,6 +1,6 @@
 {
-  "versionCode": 130,
-  "versionName": "1.0.0-beta.31",
+  "versionCode": 131,
+  "versionName": "1.0.0-beta.32",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed Double-Tap / Triple-Tap not turning off the rear display when Always-On Display is enabled: now immediately fades the rear OLED to pure black and releases the screen hold so HyperOS powers it off cleanly, and tapping again lights it right back up!"
+  "notes": "• Double-tap / Triple-tap now smoothly toggles Low-Brightness Battery-Saver Mode (drops rear OLED hardware brightness + soft 62% dim veil while keeping your clock & notifications readable, instead of turning the display completely off!)\n• Tap again anytime to instantly restore full brightness, and still respects your 1m / 5m / 10m AOD timeout"
 }
