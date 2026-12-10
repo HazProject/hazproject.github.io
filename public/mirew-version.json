@@ -1,6 +1,6 @@
 {
-  "versionCode": 128,
-  "versionName": "1.0.0-beta.29",
+  "versionCode": 129,
+  "versionName": "1.0.0-beta.30",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• NEW Edge Light Effect — App Icon Orbits (14 total effects!): each app with unread notifications glides around the OLED rim as its actual circular app icon trailing a glowing colour-matched comet tail, with a crisp live unread count badge (2, 3, ..., 9+) pinned to the corner!"
+  "notes": "• NEW Always-On Display Timeout setting (1 min, 5 min, 10 min, or Always) under the Always-on tab — automatically powers off the rear OLED after the chosen time to save battery (while still respecting persistent unread Edge Light!)\n• NEW Tap to Wake / Sleep gesture setting (Double tap, Triple tap, or Both) to smoothly light up or light down the rear display anytime"
 }
