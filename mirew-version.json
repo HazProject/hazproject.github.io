@@ -1,6 +1,6 @@
 {
-  "versionCode": 129,
-  "versionName": "1.0.0-beta.30",
+  "versionCode": 130,
+  "versionName": "1.0.0-beta.31",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• NEW Always-On Display Timeout setting (1 min, 5 min, 10 min, or Always) under the Always-on tab — automatically powers off the rear OLED after the chosen time to save battery (while still respecting persistent unread Edge Light!)\n• NEW Tap to Wake / Sleep gesture setting (Double tap, Triple tap, or Both) to smoothly light up or light down the rear display anytime"
+  "notes": "• Fixed Double-Tap / Triple-Tap not turning off the rear display when Always-On Display is enabled: now immediately fades the rear OLED to pure black and releases the screen hold so HyperOS powers it off cleanly, and tapping again lights it right back up!"
 }
