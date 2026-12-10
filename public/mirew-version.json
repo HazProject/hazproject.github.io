@@ -1,6 +1,6 @@
 {
-  "versionCode": 127,
-  "versionName": "1.0.0-beta.28",
+  "versionCode": 128,
+  "versionName": "1.0.0-beta.29",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed rear screen randomly becoming unresponsive to touches/swipes after waking from Always-On Display (exitAod now immediately clears dial.isLocked & guardedAfterWake!)\n• Hardened multi-session MediaWatcher with thread-safe CopyOnWriteArrayList + @Synchronized session watching so it never crashes in the background"
+  "notes": "• NEW Edge Light Effect — App Icon Orbits (14 total effects!): each app with unread notifications glides around the OLED rim as its actual circular app icon trailing a glowing colour-matched comet tail, with a crisp live unread count badge (2, 3, ..., 9+) pinned to the corner!"
 }

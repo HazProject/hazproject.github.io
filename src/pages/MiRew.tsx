@@ -549,7 +549,7 @@ export default function MiRew() {
           ← Back to Projects
         </button>
         <div className="mr-nav-right">
-          <span className="mr-pill-tag"><strong>v1.0.0-beta.28</strong></span>
+          <span className="mr-pill-tag"><strong>v1.0.0-beta.29</strong></span>
           <span className="mr-pill-tag"><strong>Xiaomi 17 Pro</strong> · Rear OLED</span>
           <span className="mr-pill-tag">Shizuku · No Root</span>
         </div>
@@ -568,7 +568,7 @@ export default function MiRew() {
           <p className="mr-subtitle">
             Turn the Xiaomi 17 Pro rear OLED into a silky 60fps matte industrial hardware
             instrument. Live celestial dot-matrix clocks, camera lens Battery &amp; Volume rings,
-            13 edge light effects including multi-colour Notification Orbits, 10 OLED background
+            14 edge light effects including App Icon Orbits & Saturn Notification Orbits, 10 OLED background
             animations, 8 smart charging modes, synced music &amp; YouTube controls, AI Smart
             Replies, and 100-level Brain Trick puzzles — zero root required.
           </p>
@@ -606,7 +606,7 @@ export default function MiRew() {
 
           <div className="mr-cta-row">
             <a className="mr-btn-primary" href="/MiRew.apk" download="MiRew.apk">
-              ↓ Download v1.0.0-beta.28
+              ↓ Download v1.0.0-beta.29
             </a>
             <button
               className="mr-btn-secondary"
@@ -617,9 +617,9 @@ export default function MiRew() {
           </div>
 
           <div className="mr-meta-strip">
-            <span>● v1.0.0-beta.28 (Beta)</span>
+            <span>● v1.0.0-beta.29 (Beta)</span>
             <span>● 60fps LTPO &amp; In-App OTA</span>
-            <span>● 13 Edge Lights + Notification Orbits</span>
+            <span>● 14 Edge Lights + App Icon Orbits</span>
             <span>● 100-Level Brain Trick</span>
           </div>
         </div>
@@ -696,19 +696,20 @@ export default function MiRew() {
         <div className="mr-bento">
           <div className="mr-card wide">
             <div className="mr-card-icon">✦</div>
-            <h3>AI Smart Replies &amp; 13 OLED Edge Light Effects</h3>
+            <h3>AI Smart Replies &amp; 14 OLED Edge Light Effects</h3>
             <p>
               Tap or swipe down on any incoming WhatsApp, Telegram, or Instagram banner — or tap the
               unified Notification Bell badge — to send contextual AI replies across 3 crisp tones
               (Casual, Polite, Short) with free keyless AI or 0.4s Gemini 2.5 Flash. Pair with
-              13 edge light styles — including <strong>Notification Orbits</strong> (one glowing
-              planet comet per app in its own colour, with a spinning Saturn-style asteroid ring
-              when the same app has multiple unread messages!) — plus <strong>While Unread</strong>
+              14 edge light styles — including <strong>App Icon Orbits</strong> (real orbiting app
+              icons with live unread count badges!) and <strong>Notification Orbits</strong> (one
+              glowing planet comet per app with a spinning Saturn-style asteroid ring for multiple
+              unread messages!) — plus <strong>While Unread</strong>
               persistent lighting even with AOD off.
             </p>
             <div className="mr-chip-row">
-              <span className="mr-chip">Notification Orbits</span>
-              <span className="mr-chip">13 Edge Lights</span>
+              <span className="mr-chip">App Icon Orbits</span>
+              <span className="mr-chip">14 Edge Lights</span>
               <span className="mr-chip">While Unread Mode</span>
               <span className="mr-chip">Gemini 2.5 Flash</span>
               <span className="mr-chip">3 Crisp Tones</span>
@@ -844,10 +845,10 @@ export default function MiRew() {
         <div className="mr-footer-cta">
           <div>
             <h3>Ready to upgrade your rear screen?</h3>
-            <p>v1.0.0-beta.28 · Xiaomi 17 Pro · Matte OLED · In-App Update Alerts · Zero Bloat</p>
+            <p>v1.0.0-beta.29 · Xiaomi 17 Pro · Matte OLED · In-App Update Alerts · Zero Bloat</p>
           </div>
           <a className="mr-btn-primary" href="/MiRew.apk" download="MiRew.apk">
-            ↓ Download v1.0.0-beta.28
+            ↓ Download v1.0.0-beta.29
           </a>
         </div>
 
