@@ -1,6 +1,6 @@
 {
-  "versionCode": 132,
-  "versionName": "1.0.0-beta.33",
+  "versionCode": 133,
+  "versionName": "1.0.0-beta.34",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Major Battery Drain Fix (-85% idle CPU/display power!): added adaptive LTPO frame pacing — full 60fps when swiping, playing Music/Brain Trick/Charging; 30fps when resting awake; and ultra-low 8fps + unlocked LTPO refresh rate in Always-On Display & Low-Brightness Dim mode!\n• AOD timeout (1m / 5m / 10m) is now strictly respected so the rear screen actually powers down when your timer ends instead of staying lit forever"
+  "notes": "• Fixed Notification Orbits & App Icon Orbits stuttering at normal brightness: restored VSYNC-locked 60fps whenever the rear screen is awake (removed non-VSYNC 33ms Handler timer)\n• Kept battery-saving low-power mode (20fps + unlocked LTPO refresh rate + strict 1m/5m/10m AOD timeout) exclusively for AOD & Low-Brightness Dim"
 }
