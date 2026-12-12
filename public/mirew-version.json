@@ -1,6 +1,6 @@
 {
-  "versionCode": 133,
-  "versionName": "1.0.0-beta.34",
+  "versionCode": 134,
+  "versionName": "1.0.0-beta.35",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed Notification Orbits & App Icon Orbits stuttering at normal brightness: restored VSYNC-locked 60fps whenever the rear screen is awake (removed non-VSYNC 33ms Handler timer)\n• Kept battery-saving low-power mode (20fps + unlocked LTPO refresh rate + strict 1m/5m/10m AOD timeout) exclusively for AOD & Low-Brightness Dim"
+  "notes": "• Bulletproof Music & YouTube detection: NotificationRelay now immediately triggers MediaWatcher whenever ANY MediaStyle/transport notification arrives, plus a zero-idle-drain AudioManager self-healing sync catches active playback within 2.5s even if HyperOS pauses session callbacks!"
 }
