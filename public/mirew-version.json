@@ -1,6 +1,6 @@
 {
-  "versionCode": 134,
-  "versionName": "1.0.0-beta.35",
+  "versionCode": 135,
+  "versionName": "1.0.0-beta.36",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Bulletproof Music & YouTube detection: NotificationRelay now immediately triggers MediaWatcher whenever ANY MediaStyle/transport notification arrives, plus a zero-idle-drain AudioManager self-healing sync catches active playback within 2.5s even if HyperOS pauses session callbacks!"
+  "notes": "• Removed the accidental left-swipe-to-camera gesture & tightened the Camera button tap area so swiping on the rear screen never accidentally launches the Camera (Camera now opens only when you intentionally tap the Camera button)"
 }
