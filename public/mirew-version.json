@@ -1,6 +1,6 @@
 {
-  "versionCode": 148,
-  "versionName": "1.0.0-beta.49",
+  "versionCode": 149,
+  "versionName": "1.0.0-beta.50",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Updated About & Credits author name to Arisayuki (in-app & on hazproject.github.io/#/mirew) and refreshed the in-app feature credits."
+  "notes": "• MAJOR Battery Drain Fix (eliminates 432,000 wasted 120Hz VSYNC wakeups/hour!):\n  - Replaced Choreographer.postFrameCallback with postFrameCallbackDelayed so the CPU & LTPO display actually SLEEP between frames instead of waking at 120Hz nonstop.\n  - Releases 60Hz hardware refresh lock (preferredRefreshRate = 0f) automatically while you're using the primary front screen (drops rear to gentle 12fps so it still moves on the back with -80% dual-screen battery drain!).\n  - Adaptive rear pacing: instant 60fps on touch / Arcade games / charging, smooth 30fps when resting idle, 12fps while using the front screen, and 8fps in AOD / Low-Brightness Dim."
 }
