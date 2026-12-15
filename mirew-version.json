@@ -1,6 +1,6 @@
 {
-  "versionCode": 136,
-  "versionName": "1.0.0-beta.37",
+  "versionCode": 137,
+  "versionName": "1.0.0-beta.38",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Major Overheating & Thermal Fix:\n  - Fixed MediaWatcher Binder IPC loop introduced in beta.35 (was unregistering/re-registering every MediaController callback & reading disk config every 0.8–2.5s while music played!)\n  - Switched rear OLED pacing to native Android 15+ VSYNC-locked LTPO frame rates (60fps when swiping/playing Brain Trick/Charging, 30fps VSYNC-locked when resting awake, 15fps VSYNC-locked in AOD/Low-Brightness Dim/idle persistent Edge Light) — zero stutter AND up to 75% less CPU/GPU heat!\n  - Cut Edge Light comet path tessellation by 40% per frame"
+  "notes": "• Deep Thermal & Cooling Fix:\n  - Pauses rear OLED GPU animation loop (0fps!) whenever your front display is unlocked & in use so the phone never drives two OLED screens simultaneously\n  - Replaced uncapped postInvalidateOnAnimation (which still ran at 120Hz on HyperOS!) with true Choreographer VSYNC frame-skipping (60fps active, 30fps resting awake, 10fps in AOD/Low-Brightness Dim)\n  - Cached the static 260-dot Dot Matrix halo into 1 offscreen Bitmap (-95% CPU cost per frame!)"
 }
