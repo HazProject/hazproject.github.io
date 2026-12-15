@@ -1,6 +1,6 @@
 {
-  "versionCode": 150,
-  "versionName": "1.0.0-beta.51",
+  "versionCode": 151,
+  "versionName": "1.0.0-beta.52",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• NEW 60fps Notification Wake + Auto-Dim Setting: Whenever a new notification arrives, the rear display immediately lights up to full brightness & silky 60fps, then smoothly dims back to Low-Brightness Battery-Saver mode after your chosen duration!\n• Configurable in Settings -> Always-on -> Notification wake (60fps): 30s | 1 min (default) | 2 min | 5 min."
+  "notes": "• Fixed notification wake staying at low FPS: fresh notifications now properly exit AOD and take top priority over lowPower in scheduleNext(), using 8ms VSYNC delay for locked 60.0fps (instead of 15ms which missed the 16.6ms VSYNC!), then smoothly auto-dim back to Low-Brightness Battery-Saver mode after your chosen Notification Wake timer."
 }
