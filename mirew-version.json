@@ -1,6 +1,6 @@
 {
-  "versionCode": 146,
-  "versionName": "1.0.0-beta.47",
+  "versionCode": 147,
+  "versionName": "1.0.0-beta.48",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• LAST ELEVATOR: 100 LEVELS × 100 GHOSTS × 100 MINI-GAMES!\n  - 100 playable Levels (LVL 1 -> LVL 100) with saved level progression & level selector; every Level #L features Boss Ghost #L!\n  - Every single ghost (#001..#100) now has its OWN signature horror exorcism mini-game across 10 interactive touch/swipe/hold/scrub/drag engines: Slice the Ghost, Pop the Eyes, Crush the Fingers, Hold Your Breath, Wipe the Blood, Stamp Ofuda Seals (封), Trace Ward Runes (1→2→3→4), Dodge Claws, Pull Power Breaker & Strobe Flashlight!\n  - Beat the mini-game to BANISH the ghost, or fail and get full-screen JUMPSCARED!"
+  "notes": "• Fixed double-tap not waking up the rear screen in BOTH states:\n  1. When dimmed in Low-Brightness mode: replaced finicky GestureDetector with a direct 480ms / 140px tap detector so double-tapping ALWAYS wakes the display back to full brightness immediately.\n  2. When completely powered off / dark (after AOD timeout or front lock): RearUserService now catches raw rear double-taps and wakes the rear display immediately!"
 }
