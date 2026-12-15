@@ -1,6 +1,6 @@
 {
-  "versionCode": 137,
-  "versionName": "1.0.0-beta.38",
+  "versionCode": 138,
+  "versionName": "1.0.0-beta.39",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Deep Thermal & Cooling Fix:\n  - Pauses rear OLED GPU animation loop (0fps!) whenever your front display is unlocked & in use so the phone never drives two OLED screens simultaneously\n  - Replaced uncapped postInvalidateOnAnimation (which still ran at 120Hz on HyperOS!) with true Choreographer VSYNC frame-skipping (60fps active, 30fps resting awake, 10fps in AOD/Low-Brightness Dim)\n  - Cached the static 260-dot Dot Matrix halo into 1 offscreen Bitmap (-95% CPU cost per frame!)"
+  "notes": "• Rear OLED animations (Orbits, App Icons, Fireflies, Clock) now keep gliding smoothly at a cool 15fps while your front screen is on — staying alive and moving on the back while still cutting dual-screen heat by ~85%!\n• Full 60fps active / 30fps resting / 10fps AOD & Dim + cached Dot Matrix halo preserved"
 }
