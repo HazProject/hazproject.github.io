@@ -1,6 +1,6 @@
 {
-  "versionCode": 140,
-  "versionName": "1.0.0-beta.41",
+  "versionCode": 141,
+  "versionName": "1.0.0-beta.42",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Made the peeking Music vinyl disc on the Home screen crisp and unmistakable: added a glowing rim (accent-coloured when playing, silver-white when idle), visible concentric vinyl grooves, and a live mini 3-bar equalizer right on the peeking edge!"
+  "notes": "• Found & eliminated the #1 GPU heat bomb: drawCoverAt was allocating a 500x500 offscreen GPU saveLayer FBO texture 60 times every second on the Home screen just to draw the peeking vinyl disc! Replaced with zero-FBO direct Canvas drawing (looks identical, massively cooler!)\n• Smooth 60fps when using the rear screen, 30fps while front display is on (cuts dual-screen heat in half while staying fluid!), and cool 15fps in AOD / Low-Brightness Dim"
 }
