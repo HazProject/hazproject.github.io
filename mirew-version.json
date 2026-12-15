@@ -1,6 +1,6 @@
 {
-  "versionCode": 147,
-  "versionName": "1.0.0-beta.48",
+  "versionCode": 148,
+  "versionName": "1.0.0-beta.49",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed double-tap not waking up the rear screen in BOTH states:\n  1. When dimmed in Low-Brightness mode: replaced finicky GestureDetector with a direct 480ms / 140px tap detector so double-tapping ALWAYS wakes the display back to full brightness immediately.\n  2. When completely powered off / dark (after AOD timeout or front lock): RearUserService now catches raw rear double-taps and wakes the rear display immediately!"
+  "notes": "• Updated About & Credits author name to Arisayuki (in-app & on hazproject.github.io/#/mirew) and refreshed the in-app feature credits."
 }
