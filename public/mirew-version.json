@@ -1,6 +1,6 @@
 {
-  "versionCode": 138,
-  "versionName": "1.0.0-beta.39",
+  "versionCode": 139,
+  "versionName": "1.0.0-beta.40",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Rear OLED animations (Orbits, App Icons, Fireflies, Clock) now keep gliding smoothly at a cool 15fps while your front screen is on — staying alive and moving on the back while still cutting dual-screen heat by ~85%!\n• Full 60fps active / 30fps resting / 10fps AOD & Dim + cached Dot Matrix halo preserved"
+  "notes": "• True VSYNC-capped 60fps whenever the rear screen is awake (even while front display is on!) — silky smooth orbits & fireflies without wasting heat at 120Hz\n• Keeps all thermal optimizations active: cached Dot Matrix halo (-95% clock CPU), zero MediaWatcher Binder IPC churn, lighter Edge Light paths, and cool 15fps in AOD / Low-Brightness Dim"
 }
