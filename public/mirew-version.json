@@ -1,6 +1,6 @@
 {
-  "versionCode": 135,
-  "versionName": "1.0.0-beta.36",
+  "versionCode": 136,
+  "versionName": "1.0.0-beta.37",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Removed the accidental left-swipe-to-camera gesture & tightened the Camera button tap area so swiping on the rear screen never accidentally launches the Camera (Camera now opens only when you intentionally tap the Camera button)"
+  "notes": "• Major Overheating & Thermal Fix:\n  - Fixed MediaWatcher Binder IPC loop introduced in beta.35 (was unregistering/re-registering every MediaController callback & reading disk config every 0.8–2.5s while music played!)\n  - Switched rear OLED pacing to native Android 15+ VSYNC-locked LTPO frame rates (60fps when swiping/playing Brain Trick/Charging, 30fps VSYNC-locked when resting awake, 15fps VSYNC-locked in AOD/Low-Brightness Dim/idle persistent Edge Light) — zero stutter AND up to 75% less CPU/GPU heat!\n  - Cut Edge Light comet path tessellation by 40% per frame"
 }
