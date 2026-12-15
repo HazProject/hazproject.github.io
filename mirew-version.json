@@ -1,6 +1,6 @@
 {
-  "versionCode": 141,
-  "versionName": "1.0.0-beta.42",
+  "versionCode": 142,
+  "versionName": "1.0.0-beta.43",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Found & eliminated the #1 GPU heat bomb: drawCoverAt was allocating a 500x500 offscreen GPU saveLayer FBO texture 60 times every second on the Home screen just to draw the peeking vinyl disc! Replaced with zero-FBO direct Canvas drawing (looks identical, massively cooler!)\n• Smooth 60fps when using the rear screen, 30fps while front display is on (cuts dual-screen heat in half while staying fluid!), and cool 15fps in AOD / Low-Brightness Dim"
+  "notes": "• NEW Horror Mini-Game — LAST ELEVATOR (50F -> 1F): Inspired by The Last Elevator! Descend a haunted skyscraper on your rear OLED, let ONLY real humans board (15 total), and slam [閉 CLOSE] before mimics, flicker stalkers, doorway peekers, crawlers, or chasing shadow beasts get inside — complete with procedural horror audio, haptics, jumpscare, and 4 endings!\n• NEW MiRew Arcade Hub: Tapping the Gamepad icon now opens a clean mini-game picker for Brain Trick (100 Visual Riddles) and Last Elevator (Horror Survival)"
 }

@@ -549,7 +549,7 @@ export default function MiRew() {
           ← Back to Projects
         </button>
         <div className="mr-nav-right">
-          <span className="mr-pill-tag"><strong>v1.0.0-beta.42</strong></span>
+          <span className="mr-pill-tag"><strong>v1.0.0-beta.43</strong></span>
           <span className="mr-pill-tag"><strong>Xiaomi 17 Pro</strong> · Rear OLED</span>
           <span className="mr-pill-tag">Shizuku · No Root</span>
         </div>
@@ -606,7 +606,7 @@ export default function MiRew() {
 
           <div className="mr-cta-row">
             <a className="mr-btn-primary" href="/MiRew.apk" download="MiRew.apk">
-              ↓ Download v1.0.0-beta.42
+              ↓ Download v1.0.0-beta.43
             </a>
             <button
               className="mr-btn-secondary"
@@ -617,7 +617,7 @@ export default function MiRew() {
           </div>
 
           <div className="mr-meta-strip">
-            <span>● v1.0.0-beta.42 (Beta)</span>
+            <span>● v1.0.0-beta.43 (Beta)</span>
             <span>● 60fps LTPO &amp; In-App OTA</span>
             <span>● 14 Edge Lights + App Icon Orbits</span>
             <span>● 100-Level Brain Trick</span>
@@ -777,17 +777,18 @@ export default function MiRew() {
           </div>
 
           <div className="mr-card">
-            <div className="mr-card-icon">🧠</div>
-            <h3>Brain Trick — 100 Visual Puzzles</h3>
+            <div className="mr-card-icon">🛗</div>
+            <h3>MiRew Arcade — Brain Trick &amp; Last Elevator</h3>
             <p>
-              Crazy-Mind style interactive trick-puzzle game built natively for the rear OLED across
-              9 mechanics: drag tools, uncover secrets, scan suspects, merge items, and shake your
-              phone — 100 saved levels with hints &amp; a permanent 100/100 Coming Soon finale!
+              Built-in rear-OLED Arcade Hub featuring <strong>Last Elevator</strong> (50F → 1F
+              one-button horror survival: let only real humans board and slam the doors on mimics,
+              flicker stalkers, doorway peekers &amp; chasing beasts!) plus <strong>Brain Trick</strong>{' '}
+              (100 interactive visual trick-puzzle levels).
             </p>
             <div className="mr-chip-row">
-              <span className="mr-chip">100 Saved Levels</span>
-              <span className="mr-chip">Drag &amp; Shake</span>
-              <span className="mr-chip">Coming Soon Finale</span>
+              <span className="mr-chip">Last Elevator Horror</span>
+              <span className="mr-chip">100-Level Brain Trick</span>
+              <span className="mr-chip">Haptics &amp; Audio</span>
             </div>
           </div>
 
@@ -845,10 +846,10 @@ export default function MiRew() {
         <div className="mr-footer-cta">
           <div>
             <h3>Ready to upgrade your rear screen?</h3>
-            <p>v1.0.0-beta.42 · Xiaomi 17 Pro · Matte OLED · In-App Update Alerts · Zero Bloat</p>
+            <p>v1.0.0-beta.43 · Xiaomi 17 Pro · Matte OLED · In-App Update Alerts · Zero Bloat</p>
           </div>
           <a className="mr-btn-primary" href="/MiRew.apk" download="MiRew.apk">
-            ↓ Download v1.0.0-beta.42
+            ↓ Download v1.0.0-beta.43
           </a>
         </div>
 
