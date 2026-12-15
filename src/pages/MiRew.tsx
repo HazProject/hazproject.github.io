@@ -549,7 +549,7 @@ export default function MiRew() {
           ← Back to Projects
         </button>
         <div className="mr-nav-right">
-          <span className="mr-pill-tag"><strong>v1.0.0-beta.46</strong></span>
+          <span className="mr-pill-tag"><strong>v1.0.0-beta.47</strong></span>
           <span className="mr-pill-tag"><strong>Xiaomi 17 Pro</strong> · Rear OLED</span>
           <span className="mr-pill-tag">Shizuku · No Root</span>
         </div>
@@ -606,7 +606,7 @@ export default function MiRew() {
 
           <div className="mr-cta-row">
             <a className="mr-btn-primary" href="/MiRew.apk" download="MiRew.apk">
-              ↓ Download v1.0.0-beta.46
+              ↓ Download v1.0.0-beta.47
             </a>
             <button
               className="mr-btn-secondary"
@@ -617,7 +617,7 @@ export default function MiRew() {
           </div>
 
           <div className="mr-meta-strip">
-            <span>● v1.0.0-beta.46 (Beta)</span>
+            <span>● v1.0.0-beta.47 (Beta)</span>
             <span>● 60fps LTPO &amp; In-App OTA</span>
             <span>● 14 Edge Lights + App Icon Orbits</span>
             <span>● 100-Level Brain Trick</span>
@@ -780,10 +780,11 @@ export default function MiRew() {
             <div className="mr-card-icon">🛗</div>
             <h3>MiRew Arcade — Brain Trick &amp; Last Elevator</h3>
             <p>
-              Built-in rear-OLED Arcade Hub featuring <strong>Last Elevator</strong> (50F → 1F
-              one-button horror survival with <strong>100 unique named ghosts</strong>, 10×10
-              uncanny faces &amp; bodies, Door-Grabber struggles, and a persisted 100-Ghost Dex!)
-              plus <strong>Brain Trick</strong> (100 interactive visual trick-puzzle levels).
+              Built-in rear-OLED Arcade Hub featuring <strong>Last Elevator</strong> (100 playable
+              levels, <strong>100 unique named ghosts</strong>, and <strong>100 ghost-specific
+              exorcism mini-games</strong> — slice ghosts, pop eyes, wipe blood, stamp Ofuda seals,
+              hold your breath &amp; more — plus a 100-Ghost Dex!) and <strong>Brain Trick</strong>{' '}
+              (100 interactive visual trick-puzzle levels).
             </p>
             <div className="mr-chip-row">
               <span className="mr-chip">Last Elevator Horror</span>
@@ -846,10 +847,10 @@ export default function MiRew() {
         <div className="mr-footer-cta">
           <div>
             <h3>Ready to upgrade your rear screen?</h3>
-            <p>v1.0.0-beta.46 · Xiaomi 17 Pro · Matte OLED · In-App Update Alerts · Zero Bloat</p>
+            <p>v1.0.0-beta.47 · Xiaomi 17 Pro · Matte OLED · In-App Update Alerts · Zero Bloat</p>
           </div>
           <a className="mr-btn-primary" href="/MiRew.apk" download="MiRew.apk">
-            ↓ Download v1.0.0-beta.46
+            ↓ Download v1.0.0-beta.47
           </a>
         </div>
 

@@ -1,6 +1,6 @@
 {
-  "versionCode": 145,
-  "versionName": "1.0.0-beta.46",
+  "versionCode": 146,
+  "versionName": "1.0.0-beta.47",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed rear screen becoming unresponsive after turning off / closing the primary (front) display: immediately releases front-touch blocking & stale wake-lock guards on ACTION_SCREEN_OFF, prevents HyperOS rear-relight from locking touches behind guardedAfterWake, and ensures single-tap wakes cleanly out of AOD even with Rear PIN enabled."
+  "notes": "• LAST ELEVATOR: 100 LEVELS × 100 GHOSTS × 100 MINI-GAMES!\n  - 100 playable Levels (LVL 1 -> LVL 100) with saved level progression & level selector; every Level #L features Boss Ghost #L!\n  - Every single ghost (#001..#100) now has its OWN signature horror exorcism mini-game across 10 interactive touch/swipe/hold/scrub/drag engines: Slice the Ghost, Pop the Eyes, Crush the Fingers, Hold Your Breath, Wipe the Blood, Stamp Ofuda Seals (封), Trace Ward Runes (1→2→3→4), Dodge Claws, Pull Power Breaker & Strobe Flashlight!\n  - Beat the mini-game to BANISH the ghost, or fail and get full-screen JUMPSCARED!"
 }
