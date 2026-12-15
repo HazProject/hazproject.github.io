@@ -1,6 +1,6 @@
 {
-  "versionCode": 139,
-  "versionName": "1.0.0-beta.40",
+  "versionCode": 140,
+  "versionName": "1.0.0-beta.41",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• True VSYNC-capped 60fps whenever the rear screen is awake (even while front display is on!) — silky smooth orbits & fireflies without wasting heat at 120Hz\n• Keeps all thermal optimizations active: cached Dot Matrix halo (-95% clock CPU), zero MediaWatcher Binder IPC churn, lighter Edge Light paths, and cool 15fps in AOD / Low-Brightness Dim"
+  "notes": "• Made the peeking Music vinyl disc on the Home screen crisp and unmistakable: added a glowing rim (accent-coloured when playing, silver-white when idle), visible concentric vinyl grooves, and a live mini 3-bar equalizer right on the peeking edge!"
 }
