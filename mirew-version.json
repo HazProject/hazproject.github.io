@@ -1,6 +1,6 @@
 {
-  "versionCode": 149,
-  "versionName": "1.0.0-beta.50",
+  "versionCode": 150,
+  "versionName": "1.0.0-beta.51",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• MAJOR Battery Drain Fix (eliminates 432,000 wasted 120Hz VSYNC wakeups/hour!):\n  - Replaced Choreographer.postFrameCallback with postFrameCallbackDelayed so the CPU & LTPO display actually SLEEP between frames instead of waking at 120Hz nonstop.\n  - Releases 60Hz hardware refresh lock (preferredRefreshRate = 0f) automatically while you're using the primary front screen (drops rear to gentle 12fps so it still moves on the back with -80% dual-screen battery drain!).\n  - Adaptive rear pacing: instant 60fps on touch / Arcade games / charging, smooth 30fps when resting idle, 12fps while using the front screen, and 8fps in AOD / Low-Brightness Dim."
+  "notes": "• NEW 60fps Notification Wake + Auto-Dim Setting: Whenever a new notification arrives, the rear display immediately lights up to full brightness & silky 60fps, then smoothly dims back to Low-Brightness Battery-Saver mode after your chosen duration!\n• Configurable in Settings -> Always-on -> Notification wake (60fps): 30s | 1 min (default) | 2 min | 5 min."
 }
