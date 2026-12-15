@@ -1,6 +1,6 @@
 {
-  "versionCode": 142,
-  "versionName": "1.0.0-beta.43",
+  "versionCode": 143,
+  "versionName": "1.0.0-beta.44",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• NEW Horror Mini-Game — LAST ELEVATOR (50F -> 1F): Inspired by The Last Elevator! Descend a haunted skyscraper on your rear OLED, let ONLY real humans board (15 total), and slam [閉 CLOSE] before mimics, flicker stalkers, doorway peekers, crawlers, or chasing shadow beasts get inside — complete with procedural horror audio, haptics, jumpscare, and 4 endings!\n• NEW MiRew Arcade Hub: Tapping the Gamepad icon now opens a clean mini-game picker for Brain Trick (100 Visual Riddles) and Last Elevator (Horror Survival)"
+  "notes": "• LAST ELEVATOR: NIGHTMARE EDITION! Cranked up the horror & jumpscares:\n  - 3 terrifying uncanny-valley analog-horror faces (bloodshot wide-eyed grinner, hollow bleeding screamer, stitched Cheshire mask) with RGB glitch split & dripping blood\n  - NEW Door-Grabber mechanic: monsters jam pale bony fingers into the closing doors & stare through the gap — MASH [閉 CLOSE] to crush them out before they pry it open!\n  - Sudden 240ms blackout micro-jumpscares, rising heartbeat audio, bone-crack mutations, cursed 666F LED glitches & hard-clipped demonic jumpscare shrieks!"
 }
