@@ -1,6 +1,6 @@
 {
-  "versionCode": 152,
-  "versionName": "1.0.0-beta.53",
+  "versionCode": 153,
+  "versionName": "1.0.0-beta.54",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed double-tap not turning off the rear display: double-tapping anywhere on the rear Home screen (outside games/Control Center) now fades the OLED to deep black (96% veil) and releases FLAG_KEEP_SCREEN_ON so HyperOS powers the rear display cleanly OFF. Double-tap again anytime to wake it right back up!"
+  "notes": "• MAJOR UI Redesign — Welcome to MiRew. (with the aesthetic accent dot + quick version pill in the header!)\n• Reorganized the entire app into 5 clean, balanced studio tabs (no more cluttered General dumping ground!):\n  - Home: Display Power, Look & Theme, Wallpaper & Ambient Background\n  - Face: Clock Style, Home Widgets & Weather\n  - Alerts: Notification Edge Light (14 effects), Notification Relay, Privacy & Guard, AI Smart Reply & Always-On / 60fps Notification Wake\n  - Media: Music Player (5 visualizers) & App Portal\n  - System: In-App Updates, Advanced Settings & About Arisayuki\n• Refined Matte OLED cards (18dp corners, crisp spacing, floating 22dp studio bottom dock)"
 }
