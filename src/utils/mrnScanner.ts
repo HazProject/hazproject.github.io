@@ -23,31 +23,101 @@ export interface ScannedPage {
   rowCount: number;
 }
 
-export type GeminiModelId =
-  | 'gemini-2.5-flash'
-  | 'gemini-2.5-flash-lite'
-  | 'gemini-2.0-flash';
+export type GeminiModelId = string;
 
-export const GEMINI_MODELS: { id: GeminiModelId; label: string; hint: string }[] = [
+export interface GeminiModelOption {
+  id: string;
+  label: string;
+  hint: string;
+}
+
+export const DEFAULT_GEMINI_MODELS: GeminiModelOption[] = [
+  {
+    id: 'gemini-flash-latest',
+    label: 'Gemini Flash (Auto Latest)',
+    hint: 'Automatically uses Google’s current Flash model',
+  },
   {
     id: 'gemini-2.5-flash',
-    label: 'Gemini 2.5 Flash (Recommended)',
-    hint: 'Best accuracy for tables & hand-drawn circles',
+    label: 'Gemini 2.5 Flash',
+    hint: 'Fast multimodal table & circle extraction',
   },
   {
     id: 'gemini-2.5-flash-lite',
-    label: 'Gemini 2.5 Flash-Lite (Fastest)',
-    hint: 'Faster & higher free-tier daily quota',
-  },
-  {
-    id: 'gemini-2.0-flash',
-    label: 'Gemini 2.0 Flash',
-    hint: 'Alternative fast vision model',
+    label: 'Gemini 2.5 Flash-Lite',
+    hint: 'Lightweight & higher free-tier quota',
   },
 ];
 
 export const STORAGE_KEY_API = 'haz_mrn_scanner_gemini_key';
 export const STORAGE_KEY_MODEL = 'haz_mrn_scanner_gemini_model';
+
+function scoreModelForVision(id: string): number {
+  const lower = id.toLowerCase();
+  if (lower.includes('embedding') || lower.includes('aqa') || lower.includes('tts') || lower.includes('imagen') || lower.includes('veo') || lower.includes('audio') || lower.includes('robotics')) {
+    return -1;
+  }
+  let score = 10;
+  // Prefer flash models for speed + free tier
+  if (lower.includes('flash') && !lower.includes('lite')) score += 50;
+  else if (lower.includes('flash-lite') || lower.includes('lite')) score += 40;
+  else if (lower.includes('pro')) score += 25;
+
+  // Prefer newer major.minor versions
+  const verMatch = lower.match(/gemini-(\d+)(?:\.(\d+))?/);
+  if (verMatch) {
+    const major = parseInt(verMatch[1], 10) || 0;
+    const minor = parseInt(verMatch[2] || '0', 10) || 0;
+    score += major * 10 + minor;
+  }
+
+  // Slight preference for non-exp / non-preview when same version
+  if (lower.includes('latest')) score += 5;
+  if (lower.includes('exp') || lower.includes('001')) score -= 3;
+  return score;
+}
+
+export async function fetchAvailableGeminiModels(apiKey: string): Promise<GeminiModelOption[]> {
+  const trimmedKey = apiKey.trim();
+  if (!trimmedKey) return DEFAULT_GEMINI_MODELS;
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(trimmedKey)}&pageSize=100`
+  );
+  if (!res.ok) {
+    throw new Error(`Could not list models (HTTP ${res.status}).`);
+  }
+
+  const data = await res.json();
+  const rawModels: Array<{
+    name?: string;
+    displayName?: string;
+    description?: string;
+    supportedGenerationMethods?: string[];
+  }> = Array.isArray(data?.models) ? data.models : [];
+
+  const usable = rawModels
+    .filter((m) => {
+      const name = m.name || '';
+      const methods = m.supportedGenerationMethods || [];
+      if (!name.startsWith('models/gemini-')) return false;
+      if (!methods.includes('generateContent')) return false;
+      return scoreModelForVision(name.replace(/^models\//, '')) > 0;
+    })
+    .map((m) => {
+      const id = (m.name || '').replace(/^models\//, '');
+      return {
+        id,
+        label: m.displayName ? `${m.displayName} (${id})` : id,
+        hint: m.description ? m.description.slice(0, 90) : 'Available on your Google AI Studio key',
+        _score: scoreModelForVision(id),
+      };
+    })
+    .sort((a, b) => b._score - a._score)
+    .map(({ id, label, hint }) => ({ id, label, hint }));
+
+  return usable.length > 0 ? usable : DEFAULT_GEMINI_MODELS;
+}
 
 const EXTRACTION_PROMPT = `You are a precision data-entry assistant extracting a photographed printed table into structured JSON.
 
@@ -217,6 +287,39 @@ export function parseGeminiRowsResponse(
     .filter((row) => row.mrn.toUpperCase() !== 'SHOPLOTMRN' && (row.mrn || row.name));
 }
 
+async function callGeminiGenerate(
+  trimmedKey: string,
+  model: string,
+  mimeType: string,
+  base64: string
+): Promise<Response> {
+  const cleanModel = model.replace(/^models\//, '');
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
+  return fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: EXTRACTION_PROMPT },
+            {
+              inlineData: {
+                mimeType,
+                data: base64,
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0,
+        responseMimeType: 'application/json',
+      },
+    }),
+  });
+}
+
 export async function scanSheetWithGemini(
   apiKey: string,
   imageSrc: string,
@@ -224,7 +327,7 @@ export async function scanSheetWithGemini(
   model: GeminiModelId,
   pageId: string,
   pageIndex: number
-): Promise<MrnRow[]> {
+): Promise<{ rows: MrnRow[]; resolvedModel: string }> {
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
     throw new Error('Please enter your free Google AI Studio API key first.');
@@ -232,35 +335,26 @@ export async function scanSheetWithGemini(
 
   const { base64, mimeType } = await prepareImageForGemini(imageSrc, rotation);
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
-
+  let usedModel = model;
   let response: Response;
   try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: EXTRACTION_PROMPT },
-              {
-                inlineData: {
-                  mimeType,
-                  data: base64,
-                },
-              },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0,
-          responseMimeType: 'application/json',
-        },
-      }),
-    });
+    response = await callGeminiGenerate(trimmedKey, usedModel, mimeType, base64);
   } catch {
     throw new Error('Network error while contacting Google AI Studio. Check your internet connection.');
+  }
+
+  // If the selected model is unavailable (404), auto-discover live models for this key and retry once
+  if (response.status === 404) {
+    try {
+      const liveModels = await fetchAvailableGeminiModels(trimmedKey);
+      const fallback = liveModels.find((m) => m.id !== usedModel)?.id || liveModels[0]?.id;
+      if (fallback) {
+        usedModel = fallback;
+        response = await callGeminiGenerate(trimmedKey, usedModel, mimeType, base64);
+      }
+    } catch {
+      // fall through to standard error handling
+    }
   }
 
   if (!response.ok) {
@@ -279,12 +373,12 @@ export async function scanSheetWithGemini(
     }
     if (response.status === 429) {
       throw new Error(
-        'Free-tier rate limit reached (429). Wait ~30 seconds or switch to Gemini 2.5 Flash-Lite.'
+        'Free-tier rate limit reached (429). Wait ~30 seconds or switch to a Flash-Lite model.'
       );
     }
     if (response.status === 404) {
       throw new Error(
-        `Model "${model}" is not available for this key. Try switching the model selector.`
+        `Model "${usedModel}" is not available for this key. Open Settings and pick another model from the loaded list.`
       );
     }
     throw new Error(apiMessage || `Gemini API error (HTTP ${response.status}).`);
@@ -305,7 +399,10 @@ export async function scanSheetWithGemini(
     );
   }
 
-  return parseGeminiRowsResponse(text, pageId, pageIndex);
+  return {
+    rows: parseGeminiRowsResponse(text, pageId, pageIndex),
+    resolvedModel: usedModel,
+  };
 }
 
 export async function exportMrnToExcel(

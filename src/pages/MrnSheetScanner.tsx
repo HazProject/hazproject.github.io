@@ -24,11 +24,13 @@ import {
 import {
   createPageId,
   createRowId,
+  DEFAULT_GEMINI_MODELS,
   exportMrnToCsv,
   exportMrnToExcel,
+  fetchAvailableGeminiModels,
   formatRowsAsTsv,
-  GEMINI_MODELS,
   GeminiModelId,
+  GeminiModelOption,
   MrnRow,
   ScannedPage,
   scanSheetWithGemini,
@@ -53,14 +55,16 @@ export default function MrnSheetScanner() {
   const [keyDraft, setKeyDraft] = useState<string>(apiKey);
   const [showKey, setShowKey] = useState(false);
   const [keyExpanded, setKeyExpanded] = useState<boolean>(() => !apiKey);
+  const [availableModels, setAvailableModels] = useState<GeminiModelOption[]>(DEFAULT_GEMINI_MODELS);
+  const [isLoadingModels, setIsLoadingModels] = useState(false);
   const [model, setModel] = useState<GeminiModelId>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_MODEL) as GeminiModelId | null;
-      if (saved && GEMINI_MODELS.some((m) => m.id === saved)) return saved;
+      const saved = localStorage.getItem(STORAGE_KEY_MODEL);
+      if (saved) return saved;
     } catch {
       // ignore
     }
-    return 'gemini-2.5-flash';
+    return DEFAULT_GEMINI_MODELS[0].id;
   });
 
   // Pages & extracted rows
@@ -92,6 +96,35 @@ export default function MrnSheetScanner() {
     };
   }, []);
 
+  const refreshModelsForKey = async (keyToUse: string) => {
+    if (!keyToUse.trim()) return;
+    setIsLoadingModels(true);
+    try {
+      const liveModels = await fetchAvailableGeminiModels(keyToUse);
+      setAvailableModels(liveModels);
+      setModel((current) => {
+        const stillValid = liveModels.some((m) => m.id === current);
+        const next = stillValid ? current : liveModels[0].id;
+        try {
+          localStorage.setItem(STORAGE_KEY_MODEL, next);
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    } catch {
+      // keep existing fallback list
+    } finally {
+      setIsLoadingModels(false);
+    }
+  };
+
+  useEffect(() => {
+    if (apiKey) {
+      refreshModelsForKey(apiKey);
+    }
+  }, [apiKey]);
+
   const handleSaveKey = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = keyDraft.trim();
@@ -109,6 +142,7 @@ export default function MrnSheetScanner() {
     if (trimmed) {
       setKeyExpanded(false);
       setGlobalError(null);
+      refreshModelsForKey(trimmed);
     }
   };
 
@@ -181,7 +215,7 @@ export default function MrnSheetScanner() {
     );
 
     try {
-      const extracted = await scanSheetWithGemini(
+      const { rows: extracted, resolvedModel } = await scanSheetWithGemini(
         activeKey,
         targetPage.previewUrl,
         targetPage.rotation,
@@ -189,6 +223,11 @@ export default function MrnSheetScanner() {
         targetPage.id,
         pageIndex
       );
+
+      if (resolvedModel && resolvedModel !== model) {
+        handleModelChange(resolvedModel);
+        refreshModelsForKey(activeKey);
+      }
 
       setRows((prev) => {
         const withoutOld = prev.filter((r) => r.pageId !== targetPage.id);
@@ -364,7 +403,12 @@ export default function MrnSheetScanner() {
     }
   };
 
-  const activeModelMeta = GEMINI_MODELS.find((m) => m.id === model) || GEMINI_MODELS[0];
+  const activeModelMeta =
+    availableModels.find((m) => m.id === model) || {
+      id: model,
+      label: model,
+      hint: 'Active Gemini model',
+    };
 
   return (
     <div className="mrn-scanner-page">
@@ -445,8 +489,9 @@ export default function MrnSheetScanner() {
                 value={model}
                 onChange={(e) => handleModelChange(e.target.value as GeminiModelId)}
                 aria-label="Gemini model"
+                disabled={isLoadingModels}
               >
-                {GEMINI_MODELS.map((m) => (
+                {availableModels.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label}
                   </option>
