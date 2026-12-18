@@ -54,7 +54,25 @@ export const STORAGE_KEY_MODEL = 'haz_mrn_scanner_gemini_model';
 
 function scoreModelForVision(id: string): number {
   const lower = id.toLowerCase();
-  if (lower.includes('embedding') || lower.includes('aqa') || lower.includes('tts') || lower.includes('imagen') || lower.includes('veo') || lower.includes('audio') || lower.includes('robotics')) {
+  const excluded = [
+    'embedding',
+    'aqa',
+    'tts',
+    'imagen',
+    'veo',
+    'audio',
+    'robotics',
+    'image',
+    'live',
+    'dialog',
+    'speech',
+    'transcribe',
+    'computer-use',
+    'deep-research',
+    'learnlm',
+    'gemma',
+  ];
+  if (excluded.some((bad) => lower.includes(bad))) {
     return -1;
   }
   let score = 10;
@@ -71,9 +89,10 @@ function scoreModelForVision(id: string): number {
     score += major * 10 + minor;
   }
 
-  // Slight preference for non-exp / non-preview when same version
-  if (lower.includes('latest')) score += 5;
-  if (lower.includes('exp') || lower.includes('001')) score -= 3;
+  // Prefer stable over preview/exp when same version
+  if (lower.includes('latest')) score += 8;
+  if (lower.includes('preview')) score -= 2;
+  if (lower.includes('exp') || lower.includes('001')) score -= 4;
   return score;
 }
 
@@ -343,14 +362,19 @@ export async function scanSheetWithGemini(
     throw new Error('Network error while contacting Google AI Studio. Check your internet connection.');
   }
 
-  // If the selected model is unavailable (404), auto-discover live models for this key and retry once
+  // If the selected model is unavailable (404), auto-discover live models for this key and try up to 4 candidates
   if (response.status === 404) {
     try {
       const liveModels = await fetchAvailableGeminiModels(trimmedKey);
-      const fallback = liveModels.find((m) => m.id !== usedModel)?.id || liveModels[0]?.id;
-      if (fallback) {
-        usedModel = fallback;
+      const candidates = liveModels
+        .map((m) => m.id)
+        .filter((id) => id !== usedModel)
+        .slice(0, 4);
+
+      for (const candidate of candidates) {
+        usedModel = candidate;
         response = await callGeminiGenerate(trimmedKey, usedModel, mimeType, base64);
+        if (response.status !== 404) break;
       }
     } catch {
       // fall through to standard error handling
@@ -373,15 +397,15 @@ export async function scanSheetWithGemini(
     }
     if (response.status === 429) {
       throw new Error(
-        'Free-tier rate limit reached (429). Wait ~30 seconds or switch to a Flash-Lite model.'
+        `Free-tier rate limit reached (429) on "${usedModel}". Wait ~30 seconds or switch to another model in Settings. ${apiMessage}`
       );
     }
     if (response.status === 404) {
       throw new Error(
-        `Model "${usedModel}" is not available for this key. Open Settings and pick another model from the loaded list.`
+        `Model "${usedModel}" returned 404. ${apiMessage || 'Open Settings and choose another model.'}`
       );
     }
-    throw new Error(apiMessage || `Gemini API error (HTTP ${response.status}).`);
+    throw new Error(apiMessage || `Gemini API error (HTTP ${response.status}) on "${usedModel}".`);
   }
 
   const data = await response.json();

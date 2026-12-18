@@ -57,6 +57,7 @@ export default function MrnSheetScanner() {
   const [keyExpanded, setKeyExpanded] = useState<boolean>(() => !apiKey);
   const [availableModels, setAvailableModels] = useState<GeminiModelOption[]>(DEFAULT_GEMINI_MODELS);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
+  const [modelStatusText, setModelStatusText] = useState<string>('');
   const [model, setModel] = useState<GeminiModelId>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_MODEL);
@@ -99,9 +100,11 @@ export default function MrnSheetScanner() {
   const refreshModelsForKey = async (keyToUse: string) => {
     if (!keyToUse.trim()) return;
     setIsLoadingModels(true);
+    setModelStatusText('Loading available models...');
     try {
       const liveModels = await fetchAvailableGeminiModels(keyToUse);
       setAvailableModels(liveModels);
+      setModelStatusText(`Loaded ${liveModels.length} live models from your key`);
       setModel((current) => {
         const stillValid = liveModels.some((m) => m.id === current);
         const next = stillValid ? current : liveModels[0].id;
@@ -112,8 +115,9 @@ export default function MrnSheetScanner() {
         }
         return next;
       });
-    } catch {
-      // keep existing fallback list
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to load models';
+      setModelStatusText(msg);
     } finally {
       setIsLoadingModels(false);
     }
@@ -521,7 +525,7 @@ export default function MrnSheetScanner() {
                   Get one at Google AI Studio ↗
                 </a>
               </span>
-              <span className="ms-muted">{activeModelMeta.hint}</span>
+              <span className="ms-muted">{modelStatusText || activeModelMeta.hint}</span>
             </div>
           </form>
         )}
