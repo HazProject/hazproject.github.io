@@ -138,34 +138,15 @@ export async function fetchAvailableGeminiModels(apiKey: string): Promise<Gemini
   return usable.length > 0 ? usable : DEFAULT_GEMINI_MODELS;
 }
 
-const EXTRACTION_PROMPT = `You are a precision data-entry assistant extracting a photographed printed table into structured JSON.
+const EXTRACTION_PROMPT = `Extract every data row from this printed 3-column table in exact top-to-bottom order (skip the header row "Shoplot MRN").
+Columns:
+- Index 0: Shoplot MRN digits as string (e.g. "2900070085")
+- Index 1: Full Name in uppercase (preserve A/L, A/P, @, BIN, BINTI, apostrophes)
+- Index 2: "O" if there is ANY hand-drawn circle/oval in that row's rightmost box, otherwise "" (ignore faint paper bleed-through)
+- Index 3: 1 ONLY if uncertain/blurry, otherwise 0
 
-The image contains a printed 3-column table:
-- Column 1 ("Shoplot MRN"): an ID number (typically 10 digits, e.g. "2900070085"). Keep it as an exact string of digits without spaces.
-- Column 2 (Name): a full person name in uppercase (preserve exact spelling and punctuation such as "A/L", "A/P", "@", "BIN", "BINTI", apostrophes/backticks).
-- Column 3 (rightmost narrow box): either BLANK or contains a hand-drawn circle/oval in pen.
-
-Rules:
-1. Extract EVERY data row in exact top-to-bottom order. Do NOT include the table header row ("Shoplot MRN"). Do NOT skip any row.
-2. For Column 3 ("mark"):
-   - Return "O" if there is ANY hand-drawn circle, oval, or loop drawn inside that row's rightmost box.
-   - Return "" (empty string) if that row's rightmost box is empty.
-   - Be careful NOT to confuse faint ink bleed-through from the back of the paper or shadows with a hand-drawn circle.
-3. Align every mark strictly with its own horizontal row lines. Double-check row alignment from top to bottom.
-4. Set "needsReview": true ONLY if any digit in MRN, letter in Name, or presence of a circle on that row is blurry, cut off, or uncertain; otherwise false. Add a short "note" only when needsReview is true.
-
-Return strictly a JSON object with this exact shape:
-{
-  "rows": [
-    {
-      "mrn": "2900070085",
-      "name": "FOO SAU HAN",
-      "mark": "",
-      "needsReview": false,
-      "note": ""
-    }
-  ]
-}`;
+Return compact JSON array of arrays ONLY:
+[["2900070085","FOO SAU HAN","",0],["2900290085","KUN CHONG SAN @ HON CHONG SAN","O",0]]`;
 
 function generateId(prefix: string): string {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -280,30 +261,63 @@ export function parseGeminiRowsResponse(
   }
 
   return rawRows
-    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-    .map((item) => {
-      const mrn = String(item.mrn ?? item.MRN ?? item['Shoplot MRN'] ?? '')
-        .replace(/\s+/g, '')
-        .trim();
-      const name = String(item.name ?? item.Name ?? '')
-        .replace(/\s+/g, ' ')
-        .trim();
-      const mark = normalizeMark(item.mark ?? item.Mark ?? item.circle ?? item.status);
-      const needsReview = Boolean(item.needsReview) || !mrn || !name;
-      const note = typeof item.note === 'string' && item.note.trim() ? item.note.trim() : undefined;
+    .map((item): MrnRow | null => {
+      if (Array.isArray(item)) {
+        const mrn = String(item[0] ?? '')
+          .replace(/\s+/g, '')
+          .trim();
+        const name = String(item[1] ?? '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const mark = normalizeMark(item[2]);
+        const flagVal = item[3];
+        const needsReview =
+          flagVal === 1 || flagVal === true || flagVal === '1' || !mrn || !name;
+        const note = typeof item[4] === 'string' && item[4].trim() ? item[4].trim() : undefined;
+        return {
+          id: createRowId(),
+          pageId,
+          pageIndex,
+          mrn,
+          name,
+          mark,
+          needsReview,
+          note,
+        };
+      }
 
-      return {
-        id: createRowId(),
-        pageId,
-        pageIndex,
-        mrn,
-        name,
-        mark,
-        needsReview,
-        note,
-      };
+      if (item && typeof item === 'object') {
+        const obj = item as Record<string, unknown>;
+        const mrn = String(obj.mrn ?? obj.MRN ?? obj['Shoplot MRN'] ?? '')
+          .replace(/\s+/g, '')
+          .trim();
+        const name = String(obj.name ?? obj.Name ?? '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const mark = normalizeMark(obj.mark ?? obj.Mark ?? obj.circle ?? obj.status);
+        const needsReview = Boolean(obj.needsReview) || !mrn || !name;
+        const note = typeof obj.note === 'string' && obj.note.trim() ? obj.note.trim() : undefined;
+
+        return {
+          id: createRowId(),
+          pageId,
+          pageIndex,
+          mrn,
+          name,
+          mark,
+          needsReview,
+          note,
+        };
+      }
+
+      return null;
     })
-    .filter((row) => row.mrn.toUpperCase() !== 'SHOPLOTMRN' && (row.mrn || row.name));
+    .filter(
+      (row): row is MrnRow =>
+        Boolean(row) &&
+        row!.mrn.toUpperCase() !== 'SHOPLOTMRN' &&
+        Boolean(row!.mrn || row!.name)
+    );
 }
 
 async function callGeminiGenerate(
@@ -317,21 +331,23 @@ async function callGeminiGenerate(
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
 
   const lower = cleanModel.toLowerCase();
-  const supportsThinkingBudget =
-    disableThinking &&
-    lower.includes('flash') &&
-    (lower.includes('2.5') || lower.includes('3.') || lower.includes('latest'));
+  const isGemini3 = lower.includes('gemini-3');
+  const isGemini25Flash = lower.includes('2.5') && lower.includes('flash');
 
   const generationConfig: Record<string, unknown> = {
     temperature: 0,
     responseMimeType: 'application/json',
   };
-  if (supportsThinkingBudget) {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  if (disableThinking) {
+    if (isGemini3) {
+      generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
+    } else if (isGemini25Flash || lower.includes('flash-latest')) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 50000);
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
 
   try {
     const res = await fetch(endpoint, {
@@ -357,7 +373,7 @@ async function callGeminiGenerate(
     });
 
     // If a model rejects thinkingConfig with 400, immediately retry without it
-    if (res.status === 400 && supportsThinkingBudget) {
+    if (res.status === 400 && disableThinking && generationConfig.thinkingConfig) {
       const cloneText = await res.clone().text().catch(() => '');
       if (cloneText.toLowerCase().includes('thinking')) {
         return callGeminiGenerate(trimmedKey, model, mimeType, base64, false);
@@ -376,22 +392,27 @@ export async function scanSheetWithGemini(
   rotation: number,
   model: GeminiModelId,
   pageId: string,
-  pageIndex: number
+  pageIndex: number,
+  onProgress?: (stage: string) => void
 ): Promise<{ rows: MrnRow[]; resolvedModel: string }> {
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
     throw new Error('Please enter your free Google AI Studio API key first.');
   }
 
+  onProgress?.('Compressing photo...');
   const { base64, mimeType } = await prepareImageForGemini(imageSrc, rotation);
 
   let usedModel = model;
   let response: Response;
+  onProgress?.(`Calling ${usedModel}...`);
   try {
     response = await callGeminiGenerate(trimmedKey, usedModel, mimeType, base64);
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error('Scan timed out after 50s. Try switching to a Flash-Lite model in Settings and retry.');
+      throw new Error(
+        `Timed out after 30s waiting on "${usedModel}". Try switching to a Flash-Lite model in Settings and retry.`
+      );
     }
     throw new Error('Network error while contacting Google AI Studio. Check your internet connection.');
   }
@@ -399,6 +420,7 @@ export async function scanSheetWithGemini(
   // If the selected model is unavailable (404), auto-discover live models for this key and try up to 4 candidates
   if (response.status === 404) {
     try {
+      onProgress?.('Finding available model...');
       const liveModels = await fetchAvailableGeminiModels(trimmedKey);
       const candidates = liveModels
         .map((m) => m.id)
@@ -407,6 +429,7 @@ export async function scanSheetWithGemini(
 
       for (const candidate of candidates) {
         usedModel = candidate;
+        onProgress?.(`Trying ${usedModel}...`);
         response = await callGeminiGenerate(trimmedKey, usedModel, mimeType, base64);
         if (response.status !== 404) break;
       }

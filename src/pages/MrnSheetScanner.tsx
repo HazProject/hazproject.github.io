@@ -74,6 +74,8 @@ export default function MrnSheetScanner() {
   const [activePageId, setActivePageId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isScanningAll, setIsScanningAll] = useState(false);
+  const [scanProgress, setScanProgress] = useState<string>('');
+  const [scanSeconds, setScanSeconds] = useState<number>(0);
   const [globalError, setGlobalError] = useState<string | null>(null);
 
   // Viewer & table controls
@@ -214,6 +216,13 @@ export default function MrnSheetScanner() {
     }
 
     setGlobalError(null);
+    setScanSeconds(0);
+    setScanProgress('Starting scan...');
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setScanSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 500);
+
     setPages((prev) =>
       prev.map((p) => (p.id === targetPage.id ? { ...p, status: 'scanning', error: undefined } : p))
     );
@@ -225,7 +234,8 @@ export default function MrnSheetScanner() {
         targetPage.rotation,
         model,
         targetPage.id,
-        pageIndex
+        pageIndex,
+        (stage) => setScanProgress(stage)
       );
 
       if (resolvedModel && resolvedModel !== model) {
@@ -257,6 +267,9 @@ export default function MrnSheetScanner() {
       setPages((prev) =>
         prev.map((p) => (p.id === targetPage.id ? { ...p, status: 'error', error: message } : p))
       );
+    } finally {
+      window.clearInterval(timer);
+      setScanProgress('');
     }
   };
 
@@ -656,7 +669,8 @@ export default function MrnSheetScanner() {
                   <span className="ms-page-chip-name">Page {idx + 1}</span>
                   <span className={`ms-page-chip-status ms-chip-${page.status}`}>
                     {page.status === 'pending' && 'Ready to scan'}
-                    {page.status === 'scanning' && 'Scanning...'}
+                    {page.status === 'scanning' &&
+                      `${scanProgress || 'Scanning...'} (${scanSeconds}s)`}
                     {page.status === 'done' && `${page.rowCount} rows`}
                     {page.status === 'error' && 'Error — retry'}
                   </span>
@@ -726,7 +740,7 @@ export default function MrnSheetScanner() {
                   >
                     {activePage.status === 'scanning' ? (
                       <>
-                        <Loader2 size={14} className="ms-spin" /> Scanning
+                        <Loader2 size={14} className="ms-spin" /> {scanSeconds}s
                       </>
                     ) : (
                       <>
