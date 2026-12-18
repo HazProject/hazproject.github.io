@@ -1,0 +1,477 @@
+import ExcelJS from 'exceljs';
+
+export interface MrnRow {
+  id: string;
+  pageId: string;
+  pageIndex: number;
+  mrn: string;
+  name: string;
+  mark: 'O' | '';
+  needsReview: boolean;
+  note?: string;
+}
+
+export type PageStatus = 'pending' | 'scanning' | 'done' | 'error';
+
+export interface ScannedPage {
+  id: string;
+  fileName: string;
+  previewUrl: string;
+  rotation: number; // 0, 90, 180, 270
+  status: PageStatus;
+  error?: string;
+  rowCount: number;
+}
+
+export type GeminiModelId =
+  | 'gemini-2.5-flash'
+  | 'gemini-2.5-flash-lite'
+  | 'gemini-2.0-flash';
+
+export const GEMINI_MODELS: { id: GeminiModelId; label: string; hint: string }[] = [
+  {
+    id: 'gemini-2.5-flash',
+    label: 'Gemini 2.5 Flash (Recommended)',
+    hint: 'Best accuracy for tables & hand-drawn circles',
+  },
+  {
+    id: 'gemini-2.5-flash-lite',
+    label: 'Gemini 2.5 Flash-Lite (Fastest)',
+    hint: 'Faster & higher free-tier daily quota',
+  },
+  {
+    id: 'gemini-2.0-flash',
+    label: 'Gemini 2.0 Flash',
+    hint: 'Alternative fast vision model',
+  },
+];
+
+export const STORAGE_KEY_API = 'haz_mrn_scanner_gemini_key';
+export const STORAGE_KEY_MODEL = 'haz_mrn_scanner_gemini_model';
+
+const EXTRACTION_PROMPT = `You are a precision data-entry assistant extracting a photographed printed table into structured JSON.
+
+The image contains a printed 3-column table:
+- Column 1 ("Shoplot MRN"): an ID number (typically 10 digits, e.g. "2900070085"). Keep it as an exact string of digits without spaces.
+- Column 2 (Name): a full person name in uppercase (preserve exact spelling and punctuation such as "A/L", "A/P", "@", "BIN", "BINTI", apostrophes/backticks).
+- Column 3 (rightmost narrow box): either BLANK or contains a hand-drawn circle/oval in pen.
+
+Rules:
+1. Extract EVERY data row in exact top-to-bottom order. Do NOT include the table header row ("Shoplot MRN"). Do NOT skip any row.
+2. For Column 3 ("mark"):
+   - Return "O" if there is ANY hand-drawn circle, oval, or loop drawn inside that row's rightmost box.
+   - Return "" (empty string) if that row's rightmost box is empty.
+   - Be careful NOT to confuse faint ink bleed-through from the back of the paper or shadows with a hand-drawn circle.
+3. Align every mark strictly with its own horizontal row lines. Double-check row alignment from top to bottom.
+4. Set "needsReview": true ONLY if any digit in MRN, letter in Name, or presence of a circle on that row is blurry, cut off, or uncertain; otherwise false. Add a short "note" only when needsReview is true.
+
+Return strictly a JSON object with this exact shape:
+{
+  "rows": [
+    {
+      "mrn": "2900070085",
+      "name": "FOO SAU HAN",
+      "mark": "",
+      "needsReview": false,
+      "note": ""
+    }
+  ]
+}`;
+
+function generateId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function createRowId(): string {
+  return generateId('row');
+}
+
+export function createPageId(): string {
+  return generateId('page');
+}
+
+/**
+ * Loads an image URL or File onto a canvas, applies rotation and max-dimension resizing,
+ * and returns a clean JPEG base64 string (without data URL prefix) for Gemini.
+ */
+export async function prepareImageForGemini(
+  imageSrc: string,
+  rotationDegrees = 0,
+  maxDimension = 2048
+): Promise<{ base64: string; mimeType: string }> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('Could not load image for scanning.'));
+    el.src = imageSrc;
+  });
+
+  const normalizedRot = ((rotationDegrees % 360) + 360) % 360;
+  const swapDims = normalizedRot === 90 || normalizedRot === 270;
+
+  let srcW = img.naturalWidth || img.width;
+  let srcH = img.naturalHeight || img.height;
+
+  const scale = Math.min(1, maxDimension / Math.max(srcW, srcH));
+  const drawW = Math.round(srcW * scale);
+  const drawH = Math.round(srcH * scale);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = swapDims ? drawH : drawW;
+  canvas.height = swapDims ? drawW : drawH;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Browser canvas is unavailable.');
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate((normalizedRot * Math.PI) / 180);
+  ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+  const base64 = dataUrl.split(',')[1] || '';
+  return { base64, mimeType: 'image/jpeg' };
+}
+
+function normalizeMark(val: unknown): 'O' | '' {
+  if (val === true) return 'O';
+  if (typeof val !== 'string') return '';
+  const cleaned = val.trim().toUpperCase();
+  if (
+    cleaned === 'O' ||
+    cleaned === '0' ||
+    cleaned === 'CIRCLE' ||
+    cleaned === 'YES' ||
+    cleaned === 'TRUE' ||
+    cleaned === 'CHECK' ||
+    cleaned === '✓' ||
+    cleaned === '✔' ||
+    cleaned === 'X'
+  ) {
+    return 'O';
+  }
+  return '';
+}
+
+export function parseGeminiRowsResponse(
+  rawText: string,
+  pageId: string,
+  pageIndex: number
+): MrnRow[] {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    // Fallback: try extracting the first JSON object or array
+    const match = cleaned.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
+    if (!match) {
+      throw new Error('Gemini returned an unreadable response. Please try scanning again.');
+    }
+    parsed = JSON.parse(match[1]);
+  }
+
+  const rawRows: unknown[] = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as { rows?: unknown[] }).rows)
+      ? (parsed as { rows: unknown[] }).rows
+      : [];
+
+  if (rawRows.length === 0) {
+    throw new Error('No table rows were detected in this photo.');
+  }
+
+  return rawRows
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+    .map((item) => {
+      const mrn = String(item.mrn ?? item.MRN ?? item['Shoplot MRN'] ?? '')
+        .replace(/\s+/g, '')
+        .trim();
+      const name = String(item.name ?? item.Name ?? '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const mark = normalizeMark(item.mark ?? item.Mark ?? item.circle ?? item.status);
+      const needsReview = Boolean(item.needsReview) || !mrn || !name;
+      const note = typeof item.note === 'string' && item.note.trim() ? item.note.trim() : undefined;
+
+      return {
+        id: createRowId(),
+        pageId,
+        pageIndex,
+        mrn,
+        name,
+        mark,
+        needsReview,
+        note,
+      };
+    })
+    .filter((row) => row.mrn.toUpperCase() !== 'SHOPLOTMRN' && (row.mrn || row.name));
+}
+
+export async function scanSheetWithGemini(
+  apiKey: string,
+  imageSrc: string,
+  rotation: number,
+  model: GeminiModelId,
+  pageId: string,
+  pageIndex: number
+): Promise<MrnRow[]> {
+  const trimmedKey = apiKey.trim();
+  if (!trimmedKey) {
+    throw new Error('Please enter your free Google AI Studio API key first.');
+  }
+
+  const { base64, mimeType } = await prepareImageForGemini(imageSrc, rotation);
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: EXTRACTION_PROMPT },
+              {
+                inlineData: {
+                  mimeType,
+                  data: base64,
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: 'application/json',
+        },
+      }),
+    });
+  } catch {
+    throw new Error('Network error while contacting Google AI Studio. Check your internet connection.');
+  }
+
+  if (!response.ok) {
+    let apiMessage = '';
+    try {
+      const errBody = await response.json();
+      apiMessage = errBody?.error?.message || '';
+    } catch {
+      // ignore
+    }
+
+    if (response.status === 400 || response.status === 401 || response.status === 403) {
+      throw new Error(
+        `Invalid or unauthorized API key (${response.status}). ${apiMessage || 'Double-check your key from Google AI Studio.'}`
+      );
+    }
+    if (response.status === 429) {
+      throw new Error(
+        'Free-tier rate limit reached (429). Wait ~30 seconds or switch to Gemini 2.5 Flash-Lite.'
+      );
+    }
+    if (response.status === 404) {
+      throw new Error(
+        `Model "${model}" is not available for this key. Try switching the model selector.`
+      );
+    }
+    throw new Error(apiMessage || `Gemini API error (HTTP ${response.status}).`);
+  }
+
+  const data = await response.json();
+  const text: string | undefined = data?.candidates?.[0]?.content?.parts
+    ?.map((p: { text?: string }) => p.text || '')
+    .join('\n')
+    .trim();
+
+  if (!text) {
+    const blockReason = data?.promptFeedback?.blockReason;
+    throw new Error(
+      blockReason
+        ? `Gemini blocked the request (${blockReason}).`
+        : 'Gemini returned an empty response. Please try again.'
+    );
+  }
+
+  return parseGeminiRowsResponse(text, pageId, pageIndex);
+}
+
+export async function exportMrnToExcel(
+  rows: MrnRow[],
+  options?: { filename?: string; includePageCol?: boolean }
+): Promise<void> {
+  const includePageCol = Boolean(options?.includePageCol);
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Haz Project — MRN Sheet Scanner';
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet('Shoplot MRN', {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
+
+  const columns: Partial<ExcelJS.Column>[] = [
+    { header: 'Shoplot MRN', key: 'mrn', width: 18 },
+    { header: 'Name', key: 'name', width: 46 },
+    { header: 'Mark', key: 'mark', width: 10 },
+  ];
+
+  if (includePageCol) {
+    columns.push({ header: 'Page', key: 'page', width: 10 });
+  }
+
+  sheet.columns = columns;
+
+  // Style header row
+  const headerRow = sheet.getRow(1);
+  headerRow.height = 24;
+  headerRow.eachCell((cell, colNumber) => {
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11, name: 'Calibri' };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF2D2545' },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: colNumber === 3 ? 'center' : 'left' };
+    cell.border = {
+      top: { style: 'thin', color: { argb: 'FF4B4268' } },
+      bottom: { style: 'medium', color: { argb: 'FF8B5CF6' } },
+      left: { style: 'thin', color: { argb: 'FF4B4268' } },
+      right: { style: 'thin', color: { argb: 'FF4B4268' } },
+    };
+  });
+
+  // Add data rows
+  rows.forEach((row, idx) => {
+    const excelRow = sheet.addRow(
+      includePageCol
+        ? { mrn: row.mrn, name: row.name, mark: row.mark, page: row.pageIndex + 1 }
+        : { mrn: row.mrn, name: row.name, mark: row.mark }
+    );
+
+    excelRow.height = 20;
+
+    // Keep MRN strictly as text so Excel never drops leading zeros
+    const mrnCell = excelRow.getCell('mrn');
+    mrnCell.numFmt = '@';
+    mrnCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+    const nameCell = excelRow.getCell('name');
+    nameCell.alignment = { vertical: 'middle', horizontal: 'left' };
+
+    const markCell = excelRow.getCell('mark');
+    markCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    if (row.mark === 'O') {
+      markCell.font = { bold: true, size: 11, name: 'Calibri', color: { argb: 'FF1E40AF' } };
+    }
+
+    if (includePageCol) {
+      excelRow.getCell('page').alignment = { vertical: 'middle', horizontal: 'center' };
+    }
+
+    const isEven = idx % 2 === 1;
+    excelRow.eachCell((cell) => {
+      if (!cell.font) {
+        cell.font = { size: 11, name: 'Calibri', color: { argb: 'FF111827' } };
+      }
+      if (isEven) {
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FFF8F7FC' },
+        };
+      }
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+        bottom: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+        left: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+        right: { style: 'thin', color: { argb: 'FFE5E7EB' } },
+      };
+    });
+  });
+
+  // Auto-fit name column based on longest name
+  const maxNameLen = rows.reduce((max, r) => Math.max(max, r.name.length), 24);
+  sheet.getColumn('name').width = Math.min(Math.max(maxNameLen + 4, 30), 65);
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  const filename = options?.filename || `shoplot-mrn-${dateStamp}.xlsx`;
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function escapeCsvCell(value: string): string {
+  if (/[",\n\r]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return value;
+}
+
+export function exportMrnToCsv(rows: MrnRow[], includePageCol = false): void {
+  const headers = includePageCol
+    ? ['Shoplot MRN', 'Name', 'Mark', 'Page']
+    : ['Shoplot MRN', 'Name', 'Mark'];
+
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((r) => {
+      const cells = includePageCol
+        ? [r.mrn, r.name, r.mark, String(r.pageIndex + 1)]
+        : [r.mrn, r.name, r.mark];
+      return cells.map(escapeCsvCell).join(',');
+    }),
+  ];
+
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], {
+    type: 'text/csv;charset=utf-8;',
+  });
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `shoplot-mrn-${dateStamp}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function formatRowsAsTsv(rows: MrnRow[], includePageCol = false): string {
+  const headers = includePageCol
+    ? ['Shoplot MRN', 'Name', 'Mark', 'Page']
+    : ['Shoplot MRN', 'Name', 'Mark'];
+
+  const lines = [
+    headers.join('\t'),
+    ...rows.map((r) =>
+      includePageCol
+        ? `${r.mrn}\t${r.name}\t${r.mark}\t${r.pageIndex + 1}`
+        : `${r.mrn}\t${r.name}\t${r.mark}`
+    ),
+  ];
+
+  return lines.join('\n');
+}

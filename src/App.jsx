@@ -7,6 +7,7 @@ import Consumptioness from './pages/Consumptioness';
 import MiRew from './pages/MiRew';
 import ScamRadar from './pages/ScamRadar';
 import GroceryCompare from './pages/GroceryCompare';
+import MrnSheetScanner from './pages/MrnSheetScanner';
 import { AdBanner } from './components/AdBanner';
 
 class ErrorBoundary extends React.Component {
@@ -69,6 +70,15 @@ const PROJECTS = [
     desc: 'Upload an Excel file to automatically sort and separate MRN records. Includes a sample Patient Register (Jan 2026). Shoplot MRN rows are moved to the bottom with a gold divider.',
     link: '/sorter/index.html',
     tech: ['ExcelJS', 'Firebase', 'Vanilla JS'],
+  },
+  {
+    id: 'mrn-scanner',
+    icon: '📸',
+    tag: 'Tool',
+    title: 'MRN Sheet Scanner',
+    desc: 'Snap or upload photos of printed Shoplot MRN lists to automatically extract MRN, Name, and hand-drawn O circles into a clean Excel (.xlsx) file using Google AI Studio.',
+    link: '/#/mrn-scanner',
+    tech: ['React', 'Gemini Vision', 'ExcelJS'],
   },
 
   {
@@ -340,6 +350,7 @@ export default function App() {
         <Route path="/mirew" element={<MiRew />} />
         <Route path="/scamradar" element={<ScamRadar />} />
         <Route path="/grocery-compare" element={<GroceryCompare />} />
+        <Route path="/mrn-scanner" element={<MrnSheetScanner />} />
       </Routes>
     </Router>
   );
