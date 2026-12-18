@@ -1,6 +1,6 @@
 {
-  "versionCode": 153,
-  "versionName": "1.0.0-beta.54",
+  "versionCode": 154,
+  "versionName": "1.0.0-beta.55",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• MAJOR UI Redesign — Welcome to MiRew. (with the aesthetic accent dot + quick version pill in the header!)\n• Reorganized the entire app into 5 clean, balanced studio tabs (no more cluttered General dumping ground!):\n  - Home: Display Power, Look & Theme, Wallpaper & Ambient Background\n  - Face: Clock Style, Home Widgets & Weather\n  - Alerts: Notification Edge Light (14 effects), Notification Relay, Privacy & Guard, AI Smart Reply & Always-On / 60fps Notification Wake\n  - Media: Music Player (5 visualizers) & App Portal\n  - System: In-App Updates, Advanced Settings & About Arisayuki\n• Refined Matte OLED cards (18dp corners, crisp spacing, floating 22dp studio bottom dock)"
+  "notes": "• Split Window After Circle Cameras (Default ON!): Every opened/pinned app now fits cleanly into the full right-hand split window ([296..904, 0..572]) right after the circle cameras — zero UI buttons, nav bars, or dialogs hidden behind the lenses!\n• Improved Split Display Scaling (220 dpi = 442×416 dp default) so full phone layouts and bottom bars fit comfortably without vertical cropping.\n• Added global 'Split window after cameras' toggle in Media → App Portal (and per-app override in App Settings / rear sheet)."
 }
