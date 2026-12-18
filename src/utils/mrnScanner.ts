@@ -186,7 +186,7 @@ export function createPageId(): string {
 export async function prepareImageForGemini(
   imageSrc: string,
   rotationDegrees = 0,
-  maxDimension = 2048
+  maxDimension = 1500
 ): Promise<{ base64: string; mimeType: string }> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
@@ -198,8 +198,8 @@ export async function prepareImageForGemini(
   const normalizedRot = ((rotationDegrees % 360) + 360) % 360;
   const swapDims = normalizedRot === 90 || normalizedRot === 270;
 
-  let srcW = img.naturalWidth || img.width;
-  let srcH = img.naturalHeight || img.height;
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
 
   const scale = Math.min(1, maxDimension / Math.max(srcW, srcH));
   const drawW = Math.round(srcW * scale);
@@ -221,7 +221,7 @@ export async function prepareImageForGemini(
   ctx.rotate((normalizedRot * Math.PI) / 180);
   ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
 
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
   const base64 = dataUrl.split(',')[1] || '';
   return { base64, mimeType: 'image/jpeg' };
 }
@@ -310,33 +310,64 @@ async function callGeminiGenerate(
   trimmedKey: string,
   model: string,
   mimeType: string,
-  base64: string
+  base64: string,
+  disableThinking = true
 ): Promise<Response> {
   const cleanModel = model.replace(/^models\//, '');
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
-  return fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: EXTRACTION_PROMPT },
-            {
-              inlineData: {
-                mimeType,
-                data: base64,
+
+  const lower = cleanModel.toLowerCase();
+  const supportsThinkingBudget =
+    disableThinking &&
+    lower.includes('flash') &&
+    (lower.includes('2.5') || lower.includes('3.') || lower.includes('latest'));
+
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0,
+    responseMimeType: 'application/json',
+  };
+  if (supportsThinkingBudget) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 50000);
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: EXTRACTION_PROMPT },
+              {
+                inlineData: {
+                  mimeType,
+                  data: base64,
+                },
               },
-            },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0,
-        responseMimeType: 'application/json',
-      },
-    }),
-  });
+            ],
+          },
+        ],
+        generationConfig,
+      }),
+    });
+
+    // If a model rejects thinkingConfig with 400, immediately retry without it
+    if (res.status === 400 && supportsThinkingBudget) {
+      const cloneText = await res.clone().text().catch(() => '');
+      if (cloneText.toLowerCase().includes('thinking')) {
+        return callGeminiGenerate(trimmedKey, model, mimeType, base64, false);
+      }
+    }
+
+    return res;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 export async function scanSheetWithGemini(
@@ -358,7 +389,10 @@ export async function scanSheetWithGemini(
   let response: Response;
   try {
     response = await callGeminiGenerate(trimmedKey, usedModel, mimeType, base64);
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('Scan timed out after 50s. Try switching to a Flash-Lite model in Settings and retry.');
+    }
     throw new Error('Network error while contacting Google AI Studio. Check your internet connection.');
   }
 
