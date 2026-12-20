@@ -1,6 +1,6 @@
 {
-  "versionCode": 158,
-  "versionName": "1.0.0-beta.59",
+  "versionCode": 159,
+  "versionName": "1.0.0-beta.60",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed Always-On Display (AOD) timeout never firing: periodic config updates were resetting the 1m/5m/10m countdown back to zero every few seconds."
+  "notes": "• Fixed Always-On Display staying visibly lit after the 1m/5m/10m timeout when HyperOS keeps the rear display awake while using the front screen: AOD timeout now fades the rear OLED to black and sets brightness to 0 while releasing the screen hold."
 }
