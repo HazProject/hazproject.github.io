@@ -1,6 +1,6 @@
 {
-  "versionCode": 155,
-  "versionName": "1.0.0-beta.56",
+  "versionCode": 156,
+  "versionName": "1.0.0-beta.57",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Mirror portal screen: Flip guest apps horizontally on the rear display (great for rear-camera selfie viewfinders) with matched touch X coordinates so buttons still tap accurately.\n• Rotate portal (0° / 90° / 180° / 270°): Override virtual-display rotation via wm user-rotation for camera/portal apps."
+  "notes": "• Added Mirror button directly on the rear Portal Sheet top bar (Panel | Front | Mirror | Close) for instant one-tap selfie viewfinder flipping.\n• Kept Mirror portal screen toggle and Rotate portal (0° / 90° / 180° / 270°) in Media → App Portal."
 }
