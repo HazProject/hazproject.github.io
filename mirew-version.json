@@ -1,6 +1,6 @@
 {
-  "versionCode": 156,
-  "versionName": "1.0.0-beta.57",
+  "versionCode": 157,
+  "versionName": "1.0.0-beta.58",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Added Mirror button directly on the rear Portal Sheet top bar (Panel | Front | Mirror | Close) for instant one-tap selfie viewfinder flipping.\n• Kept Mirror portal screen toggle and Rotate portal (0° / 90° / 180° / 270°) in Media → App Portal."
+  "notes": "• Fixed cropped labels on the rear Portal Sheet: Panel | Front | Close stay full-size on row 1, and Mirror sits cleanly full-width on row 2 right below them."
 }
