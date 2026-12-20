@@ -1,6 +1,6 @@
 {
-  "versionCode": 157,
-  "versionName": "1.0.0-beta.58",
+  "versionCode": 158,
+  "versionName": "1.0.0-beta.59",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Fixed cropped labels on the rear Portal Sheet: Panel | Front | Close stay full-size on row 1, and Mirror sits cleanly full-width on row 2 right below them."
+  "notes": "• Fixed Always-On Display (AOD) timeout never firing: periodic config updates were resetting the 1m/5m/10m countdown back to zero every few seconds."
 }
