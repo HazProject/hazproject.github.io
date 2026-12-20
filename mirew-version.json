@@ -1,6 +1,6 @@
 {
-  "versionCode": 154,
-  "versionName": "1.0.0-beta.55",
+  "versionCode": 155,
+  "versionName": "1.0.0-beta.56",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Split Window After Circle Cameras (Default ON!): Every opened/pinned app now fits cleanly into the full right-hand split window ([296..904, 0..572]) right after the circle cameras — zero UI buttons, nav bars, or dialogs hidden behind the lenses!\n• Improved Split Display Scaling (220 dpi = 442×416 dp default) so full phone layouts and bottom bars fit comfortably without vertical cropping.\n• Added global 'Split window after cameras' toggle in Media → App Portal (and per-app override in App Settings / rear sheet)."
+  "notes": "• Mirror portal screen: Flip guest apps horizontally on the rear display (great for rear-camera selfie viewfinders) with matched touch X coordinates so buttons still tap accurately.\n• Rotate portal (0° / 90° / 180° / 270°): Override virtual-display rotation via wm user-rotation for camera/portal apps."
 }
