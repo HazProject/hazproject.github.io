@@ -1,6 +1,6 @@
 {
-  "versionCode": 160,
-  "versionName": "1.0.0-beta.61",
+  "versionCode": 161,
+  "versionName": "1.0.0-beta.62",
   "apkUrl": "https://hazproject.github.io/MiRew.apk",
-  "notes": "• Renamed AOD timeout 'Always' to 'Infinite'. Picking 1 min / 5 min / 10 min now automatically clears Keep panel awake so the timeout actually turns off the rear display."
+  "notes": "• Fixed rear screen staying black on incoming notifications after AOD timeout: onNeedsScreen and exitAod now immediately clear the black OLED veil and restore screen brightness."
 }
