@@ -486,15 +486,25 @@ export async function scanSheetWithGemini(
       controller.signal
     );
 
-    // If the selected model is unavailable (404), auto-discover live models for this key and try up to 4 candidates
-    if (response.status === 404) {
+    // If the selected model is unavailable (404), overloaded/high-demand (500/502/503/504), or rate-limited (429),
+    // automatically fail over across up to 5 other live models on the user's key
+    const isRetryableModelError = (status: number) =>
+      status === 404 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
+
+    if (isRetryableModelError(response.status)) {
       try {
-        onProgress?.('Finding available model...');
+        const reason =
+          response.status === 503
+            ? 'busy (high demand)'
+            : response.status === 429
+              ? 'rate-limited'
+              : `HTTP ${response.status}`;
+        onProgress?.(`${usedModel} ${reason}, trying another model...`);
         const liveModels = await fetchAvailableGeminiModels(trimmedKey);
         const candidates = liveModels
           .map((m) => m.id)
           .filter((id) => id !== usedModel)
-          .slice(0, 4);
+          .slice(0, 5);
 
         for (const candidate of candidates) {
           usedModel = candidate;
@@ -507,7 +517,7 @@ export async function scanSheetWithGemini(
             getThinkingChain(usedModel),
             controller.signal
           );
-          if (response.status !== 404) break;
+          if (!isRetryableModelError(response.status)) break;
         }
       } catch {
         // fall through to standard error handling
