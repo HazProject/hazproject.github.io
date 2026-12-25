@@ -167,7 +167,7 @@ export function createPageId(): string {
 export async function prepareImageForGemini(
   imageSrc: string,
   rotationDegrees = 0,
-  maxDimension = 1500
+  maxDimension = 1350
 ): Promise<{ base64: string; mimeType: string }> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const el = new Image();
@@ -202,7 +202,7 @@ export async function prepareImageForGemini(
   ctx.rotate((normalizedRot * Math.PI) / 180);
   ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
 
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
   const base64 = dataUrl.split(',')[1] || '';
   return { base64, mimeType: 'image/jpeg' };
 }
@@ -320,70 +320,137 @@ export function parseGeminiRowsResponse(
     );
 }
 
-async function callGeminiGenerate(
+type ThinkingMode = 'budget0' | 'minimal' | 'none';
+
+async function callGeminiStream(
   trimmedKey: string,
   model: string,
   mimeType: string,
   base64: string,
-  disableThinking = true
+  thinkingChain: ThinkingMode[],
+  signal: AbortSignal
 ): Promise<Response> {
+  const thinkingMode = thinkingChain[0] ?? 'none';
   const cleanModel = model.replace(/^models\//, '');
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
-
-  const lower = cleanModel.toLowerCase();
-  const isGemini3 = lower.includes('gemini-3');
-  const isGemini25Flash = lower.includes('2.5') && lower.includes('flash');
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(trimmedKey)}`;
 
   const generationConfig: Record<string, unknown> = {
     temperature: 0,
+    maxOutputTokens: 8192,
     responseMimeType: 'application/json',
   };
-  if (disableThinking) {
-    if (isGemini3) {
-      generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
-    } else if (isGemini25Flash || lower.includes('flash-latest')) {
-      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+
+  if (thinkingMode === 'minimal') {
+    generationConfig.thinkingConfig = { thinkingLevel: 'minimal' };
+  } else if (thinkingMode === 'budget0') {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: EXTRACTION_PROMPT },
+            {
+              inlineData: {
+                mimeType,
+                data: base64,
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig,
+    }),
+  });
+
+  // Smart fallback if a model rejects thinkingBudget vs thinkingLevel
+  if (res.status === 400 && thinkingChain.length > 1) {
+    const cloneText = await res.clone().text().catch(() => '');
+    const lowerErr = cloneText.toLowerCase();
+    if (lowerErr.includes('thinking') || lowerErr.includes('budget') || lowerErr.includes('level')) {
+      return callGeminiStream(trimmedKey, model, mimeType, base64, thinkingChain.slice(1), signal);
     }
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30000);
+  return res;
+}
 
-  try {
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: EXTRACTION_PROMPT },
-              {
-                inlineData: {
-                  mimeType,
-                  data: base64,
-                },
-              },
-            ],
-          },
-        ],
-        generationConfig,
-      }),
-    });
+function getThinkingChain(model: string): ThinkingMode[] {
+  const lower = model.toLowerCase();
+  if (lower.includes('gemini-3') || lower.includes('flash-latest')) {
+    return ['minimal', 'budget0', 'none'];
+  }
+  if (lower.includes('2.5') && lower.includes('flash')) {
+    return ['budget0', 'minimal', 'none'];
+  }
+  return ['none'];
+}
 
-    // If a model rejects thinkingConfig with 400, immediately retry without it
-    if (res.status === 400 && disableThinking && generationConfig.thinkingConfig) {
-      const cloneText = await res.clone().text().catch(() => '');
-      if (cloneText.toLowerCase().includes('thinking')) {
-        return callGeminiGenerate(trimmedKey, model, mimeType, base64, false);
+async function readGeminiSseStream(
+  response: Response,
+  onProgress?: (stage: string) => void
+): Promise<{ text: string; blockReason?: string }> {
+  if (!response.body) {
+    const data = await response.json();
+    const text =
+      data?.candidates?.[0]?.content?.parts
+        ?.filter((p: { thought?: boolean }) => !p.thought)
+        .map((p: { text?: string }) => p.text || '')
+        .join('') || '';
+    return { text: text.trim(), blockReason: data?.promptFeedback?.blockReason };
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullText = '';
+  let blockReason: string | undefined;
+  let lastReportedRows = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() ?? '';
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      const jsonStr = trimmed.slice(5).trim();
+      if (!jsonStr || jsonStr === '[DONE]') continue;
+
+      try {
+        const chunk = JSON.parse(jsonStr);
+        if (chunk?.promptFeedback?.blockReason) {
+          blockReason = chunk.promptFeedback.blockReason;
+        }
+        const parts: Array<{ text?: string; thought?: boolean }> =
+          chunk?.candidates?.[0]?.content?.parts || [];
+        for (const p of parts) {
+          if (p.thought) continue;
+          if (p.text) fullText += p.text;
+        }
+      } catch {
+        // ignore partial/malformed SSE chunk
       }
     }
 
-    return res;
-  } finally {
-    clearTimeout(timeoutId);
+    // Count completed array rows like ],[ or ]\n to show live progress
+    const approxRows = (fullText.match(/\],\s*\[/g) || []).length + (fullText.includes('[') ? 1 : 0);
+    if (approxRows > lastReportedRows) {
+      lastReportedRows = approxRows;
+      onProgress?.(`Reading rows... (${approxRows} found)`);
+    }
   }
+
+  return { text: fullText.trim(), blockReason };
 }
 
 export async function scanSheetWithGemini(
@@ -403,87 +470,103 @@ export async function scanSheetWithGemini(
   onProgress?.('Compressing photo...');
   const { base64, mimeType } = await prepareImageForGemini(imageSrc, rotation);
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 90000);
+
   let usedModel = model;
   let response: Response;
-  onProgress?.(`Calling ${usedModel}...`);
   try {
-    response = await callGeminiGenerate(trimmedKey, usedModel, mimeType, base64);
+    onProgress?.(`Connecting to ${usedModel}...`);
+    response = await callGeminiStream(
+      trimmedKey,
+      usedModel,
+      mimeType,
+      base64,
+      getThinkingChain(usedModel),
+      controller.signal
+    );
+
+    // If the selected model is unavailable (404), auto-discover live models for this key and try up to 4 candidates
+    if (response.status === 404) {
+      try {
+        onProgress?.('Finding available model...');
+        const liveModels = await fetchAvailableGeminiModels(trimmedKey);
+        const candidates = liveModels
+          .map((m) => m.id)
+          .filter((id) => id !== usedModel)
+          .slice(0, 4);
+
+        for (const candidate of candidates) {
+          usedModel = candidate;
+          onProgress?.(`Trying ${usedModel}...`);
+          response = await callGeminiStream(
+            trimmedKey,
+            usedModel,
+            mimeType,
+            base64,
+            getThinkingChain(usedModel),
+            controller.signal
+          );
+          if (response.status !== 404) break;
+        }
+      } catch {
+        // fall through to standard error handling
+      }
+    }
+
+    if (!response.ok) {
+      let apiMessage = '';
+      try {
+        const errBody = await response.json();
+        apiMessage = errBody?.error?.message || '';
+      } catch {
+        // ignore
+      }
+
+      if (response.status === 400 || response.status === 401 || response.status === 403) {
+        throw new Error(
+          `Invalid or unauthorized API key (${response.status}). ${apiMessage || 'Double-check your key from Google AI Studio.'}`
+        );
+      }
+      if (response.status === 429) {
+        throw new Error(
+          `Free-tier rate limit reached (429) on "${usedModel}". Wait ~30 seconds or switch to another model in Settings. ${apiMessage}`
+        );
+      }
+      if (response.status === 404) {
+        throw new Error(
+          `Model "${usedModel}" returned 404. ${apiMessage || 'Open Settings and choose another model.'}`
+        );
+      }
+      throw new Error(apiMessage || `Gemini API error (HTTP ${response.status}) on "${usedModel}".`);
+    }
+
+    onProgress?.(`Reading rows from ${usedModel}...`);
+    const { text, blockReason } = await readGeminiSseStream(response, onProgress);
+
+    if (!text) {
+      throw new Error(
+        blockReason
+          ? `Gemini blocked the request (${blockReason}).`
+          : 'Gemini returned an empty response. Please try again.'
+      );
+    }
+
+    return {
+      rows: parseGeminiRowsResponse(text, pageId, pageIndex),
+      resolvedModel: usedModel,
+    };
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new Error(
-        `Timed out after 30s waiting on "${usedModel}". Try switching to a Flash-Lite model in Settings and retry.`
+        `Timed out after 90s waiting on "${usedModel}". Try a Flash-Lite model in Settings or check your connection.`
       );
     }
+    if (err instanceof Error) throw err;
     throw new Error('Network error while contacting Google AI Studio. Check your internet connection.');
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  // If the selected model is unavailable (404), auto-discover live models for this key and try up to 4 candidates
-  if (response.status === 404) {
-    try {
-      onProgress?.('Finding available model...');
-      const liveModels = await fetchAvailableGeminiModels(trimmedKey);
-      const candidates = liveModels
-        .map((m) => m.id)
-        .filter((id) => id !== usedModel)
-        .slice(0, 4);
-
-      for (const candidate of candidates) {
-        usedModel = candidate;
-        onProgress?.(`Trying ${usedModel}...`);
-        response = await callGeminiGenerate(trimmedKey, usedModel, mimeType, base64);
-        if (response.status !== 404) break;
-      }
-    } catch {
-      // fall through to standard error handling
-    }
-  }
-
-  if (!response.ok) {
-    let apiMessage = '';
-    try {
-      const errBody = await response.json();
-      apiMessage = errBody?.error?.message || '';
-    } catch {
-      // ignore
-    }
-
-    if (response.status === 400 || response.status === 401 || response.status === 403) {
-      throw new Error(
-        `Invalid or unauthorized API key (${response.status}). ${apiMessage || 'Double-check your key from Google AI Studio.'}`
-      );
-    }
-    if (response.status === 429) {
-      throw new Error(
-        `Free-tier rate limit reached (429) on "${usedModel}". Wait ~30 seconds or switch to another model in Settings. ${apiMessage}`
-      );
-    }
-    if (response.status === 404) {
-      throw new Error(
-        `Model "${usedModel}" returned 404. ${apiMessage || 'Open Settings and choose another model.'}`
-      );
-    }
-    throw new Error(apiMessage || `Gemini API error (HTTP ${response.status}) on "${usedModel}".`);
-  }
-
-  const data = await response.json();
-  const text: string | undefined = data?.candidates?.[0]?.content?.parts
-    ?.map((p: { text?: string }) => p.text || '')
-    .join('\n')
-    .trim();
-
-  if (!text) {
-    const blockReason = data?.promptFeedback?.blockReason;
-    throw new Error(
-      blockReason
-        ? `Gemini blocked the request (${blockReason}).`
-        : 'Gemini returned an empty response. Please try again.'
-    );
-  }
-
-  return {
-    rows: parseGeminiRowsResponse(text, pageId, pageIndex),
-    resolvedModel: usedModel,
-  };
 }
 
 export async function exportMrnToExcel(
