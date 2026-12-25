@@ -108,7 +108,8 @@ export default function MrnSheetScanner() {
       setAvailableModels(liveModels);
       setModelStatusText(`Loaded ${liveModels.length} live models from your key`);
       setModel((current) => {
-        const stillValid = liveModels.some((m) => m.id === current);
+        const stillValid =
+          current !== 'gemini-flash-latest' && liveModels.some((m) => m.id === current);
         const next = stillValid ? current : liveModels[0].id;
         try {
           localStorage.setItem(STORAGE_KEY_MODEL, next);
@@ -281,7 +282,12 @@ export default function MrnSheetScanner() {
     if (targets.length === 0) return;
     setIsScanningAll(true);
     try {
-      for (const { page, idx } of targets) {
+      for (let i = 0; i < targets.length; i++) {
+        const { page, idx } = targets[i];
+        if (i > 0) {
+          setScanProgress('Cooling down 2s before next page...');
+          await new Promise((r) => setTimeout(r, 2000));
+        }
         setActivePageId(page.id);
         await scanSinglePage(page, idx);
       }

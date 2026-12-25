@@ -89,10 +89,10 @@ function scoreModelForVision(id: string): number {
     score += major * 10 + minor;
   }
 
-  // Prefer stable over preview/exp when same version
-  if (lower.includes('latest')) score += 8;
-  if (lower.includes('preview')) score -= 2;
-  if (lower.includes('exp') || lower.includes('001')) score -= 4;
+  // Prefer concrete versioned Flash & Flash-Lite models over the heavily congested "-latest" alias
+  if (lower.includes('latest')) score -= 6;
+  if (lower.includes('preview')) score -= 3;
+  if (lower.includes('exp') || lower.includes('001')) score -= 5;
   return score;
 }
 
@@ -470,113 +470,129 @@ export async function scanSheetWithGemini(
   onProgress?.('Compressing photo...');
   const { base64, mimeType } = await prepareImageForGemini(imageSrc, rotation);
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 90000);
+  const isRetryableStatus = (status: number) =>
+    status === 404 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
 
-  let usedModel = model;
-  let response: Response;
-  try {
-    onProgress?.(`Connecting to ${usedModel}...`);
-    response = await callGeminiStream(
-      trimmedKey,
-      usedModel,
-      mimeType,
-      base64,
-      getThinkingChain(usedModel),
-      controller.signal
-    );
+  // Build candidate list: start with user's selected model, then up to 4 other live models
+  let candidateModels: string[] = [model];
+  let liveModelsLoaded = false;
 
-    // If the selected model is unavailable (404), overloaded/high-demand (500/502/503/504), or rate-limited (429),
-    // automatically fail over across up to 5 other live models on the user's key
-    const isRetryableModelError = (status: number) =>
-      status === 404 || status === 429 || status === 500 || status === 502 || status === 503 || status === 504;
-
-    if (isRetryableModelError(response.status)) {
-      try {
-        const reason =
-          response.status === 503
-            ? 'busy (high demand)'
-            : response.status === 429
-              ? 'rate-limited'
-              : `HTTP ${response.status}`;
-        onProgress?.(`${usedModel} ${reason}, trying another model...`);
-        const liveModels = await fetchAvailableGeminiModels(trimmedKey);
-        const candidates = liveModels
-          .map((m) => m.id)
-          .filter((id) => id !== usedModel)
-          .slice(0, 5);
-
-        for (const candidate of candidates) {
-          usedModel = candidate;
-          onProgress?.(`Trying ${usedModel}...`);
-          response = await callGeminiStream(
-            trimmedKey,
-            usedModel,
-            mimeType,
-            base64,
-            getThinkingChain(usedModel),
-            controller.signal
-          );
-          if (!isRetryableModelError(response.status)) break;
+  const ensureCandidates = async () => {
+    if (liveModelsLoaded) return;
+    liveModelsLoaded = true;
+    try {
+      const liveModels = await fetchAvailableGeminiModels(trimmedKey);
+      for (const m of liveModels) {
+        if (!candidateModels.includes(m.id)) {
+          candidateModels.push(m.id);
         }
-      } catch {
-        // fall through to standard error handling
+        if (candidateModels.length >= 5) break;
       }
+    } catch {
+      // keep existing candidates
     }
+  };
 
-    if (!response.ok) {
-      let apiMessage = '';
-      try {
-        const errBody = await response.json();
-        apiMessage = errBody?.error?.message || '';
-      } catch {
-        // ignore
+  let lastError = 'Failed to scan this page.';
+  let lastModel = model;
+
+  for (let i = 0; i < candidateModels.length; i++) {
+    const currentModel = candidateModels[i];
+    lastModel = currentModel;
+    onProgress?.(i === 0 ? `Connecting to ${currentModel}...` : `Switching to ${currentModel}...`);
+
+    // 25s connect/first-response timeout per model so a stalled Google server fails over quickly;
+    // once streaming starts, extend to 75s to finish reading dense 70-row tables.
+    const controller = new AbortController();
+    let connectTimer: ReturnType<typeof setTimeout> | undefined = setTimeout(
+      () => controller.abort(),
+      25000
+    );
+    let streamTimer: ReturnType<typeof setTimeout> | undefined;
+
+    try {
+      const response = await callGeminiStream(
+        trimmedKey,
+        currentModel,
+        mimeType,
+        base64,
+        getThinkingChain(currentModel),
+        controller.signal
+      );
+
+      clearTimeout(connectTimer);
+      connectTimer = undefined;
+
+      if (!response.ok) {
+        let apiMessage = '';
+        try {
+          const errBody = await response.json();
+          apiMessage = errBody?.error?.message || '';
+        } catch {
+          // ignore
+        }
+
+        if (response.status === 400 || response.status === 401 || response.status === 403) {
+          throw new Error(
+            `Invalid or unauthorized API key (${response.status}). ${apiMessage || 'Double-check your key from Google AI Studio.'}`
+          );
+        }
+
+        if (isRetryableStatus(response.status)) {
+          lastError =
+            apiMessage ||
+            (response.status === 503
+              ? `${currentModel} is busy (high demand)`
+              : response.status === 429
+                ? `${currentModel} hit free-tier rate limit (429)`
+                : `${currentModel} returned HTTP ${response.status}`);
+          await ensureCandidates();
+          continue;
+        }
+
+        throw new Error(apiMessage || `Gemini API error (HTTP ${response.status}) on "${currentModel}".`);
       }
 
-      if (response.status === 400 || response.status === 401 || response.status === 403) {
-        throw new Error(
-          `Invalid or unauthorized API key (${response.status}). ${apiMessage || 'Double-check your key from Google AI Studio.'}`
-        );
-      }
-      if (response.status === 429) {
-        throw new Error(
-          `Free-tier rate limit reached (429) on "${usedModel}". Wait ~30 seconds or switch to another model in Settings. ${apiMessage}`
-        );
-      }
-      if (response.status === 404) {
-        throw new Error(
-          `Model "${usedModel}" returned 404. ${apiMessage || 'Open Settings and choose another model.'}`
-        );
-      }
-      throw new Error(apiMessage || `Gemini API error (HTTP ${response.status}) on "${usedModel}".`);
-    }
+      // Connected! Give up to 75s to finish streaming all rows
+      streamTimer = setTimeout(() => controller.abort(), 75000);
+      onProgress?.(`Reading rows from ${currentModel}...`);
+      const { text, blockReason } = await readGeminiSseStream(response, onProgress);
 
-    onProgress?.(`Reading rows from ${usedModel}...`);
-    const { text, blockReason } = await readGeminiSseStream(response, onProgress);
-
-    if (!text) {
-      throw new Error(
-        blockReason
+      if (!text) {
+        lastError = blockReason
           ? `Gemini blocked the request (${blockReason}).`
-          : 'Gemini returned an empty response. Please try again.'
-      );
-    }
+          : `Empty response from "${currentModel}".`;
+        await ensureCandidates();
+        continue;
+      }
 
-    return {
-      rows: parseGeminiRowsResponse(text, pageId, pageIndex),
-      resolvedModel: usedModel,
-    };
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      throw new Error(
-        `Timed out after 90s waiting on "${usedModel}". Try a Flash-Lite model in Settings or check your connection.`
-      );
+      return {
+        rows: parseGeminiRowsResponse(text, pageId, pageIndex),
+        resolvedModel: currentModel,
+      };
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        lastError = `"${currentModel}" stalled (timed out).`;
+        onProgress?.(`${currentModel} stalled, trying next model...`);
+        await ensureCandidates();
+        continue;
+      }
+      // Re-throw non-retryable auth errors immediately
+      if (err instanceof Error && err.message.startsWith('Invalid or unauthorized')) {
+        throw err;
+      }
+      lastError = err instanceof Error ? err.message : 'Network error while contacting Google AI Studio.';
+      await ensureCandidates();
+      continue;
+    } finally {
+      if (connectTimer) clearTimeout(connectTimer);
+      if (streamTimer) clearTimeout(streamTimer);
     }
-    if (err instanceof Error) throw err;
-    throw new Error('Network error while contacting Google AI Studio. Check your internet connection.');
-  } finally {
-    clearTimeout(timeoutId);
   }
+
+  throw new Error(
+    `All tried models failed (last: "${lastModel}" — ${lastError}). Google's free tier may be temporarily congested; wait 15–30s and retry.`
+  );
 }
 
 export async function exportMrnToExcel(
