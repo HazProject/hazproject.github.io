@@ -85,10 +85,10 @@ const PROJECTS = [
     id: 'cerebral-autosend',
     icon: '🤖',
     tag: 'Tool',
-    title: 'CerebralPlus Auto-Send',
-    desc: 'Tampermonkey automation script for CerebralPlus MRD Archive. Upload or paste your Shoplot MRN Excel sheet, filter marked O rows, verify patient names, and auto-send folders with Dry Run safety & unsent CSV export.',
+    title: 'Cerebral Auto-Send',
+    desc: 'Tampermonkey script for CerebralPlus MRD Archive. Load your Shoplot MRN sheet, filter marked O rows, verify patient names, and auto-send folders with Dry Run safety & unsent CSV export.',
     link: '/#/cerebral-autosend',
-    tech: ['Tampermonkey', 'Userscript', 'SheetJS', 'Auto-Verify'],
+    tech: ['Tampermonkey', 'SheetJS', 'Auto-Verify'],
   },
 
   {
