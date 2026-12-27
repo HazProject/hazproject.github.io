@@ -8,6 +8,7 @@ import MiRew from './pages/MiRew';
 import ScamRadar from './pages/ScamRadar';
 import GroceryCompare from './pages/GroceryCompare';
 import MrnSheetScanner from './pages/MrnSheetScanner';
+import CerebralAutoSend from './pages/CerebralAutoSend';
 import { AdBanner } from './components/AdBanner';
 
 class ErrorBoundary extends React.Component {
@@ -79,6 +80,15 @@ const PROJECTS = [
     desc: 'Snap or upload photos of printed Shoplot MRN lists to automatically extract MRN, Name, and hand-drawn O circles into a clean Excel (.xlsx) file using Google AI Studio.',
     link: '/#/mrn-scanner',
     tech: ['React', 'Gemini Vision', 'ExcelJS'],
+  },
+  {
+    id: 'cerebral-autosend',
+    icon: '🤖',
+    tag: 'Tool',
+    title: 'CerebralPlus Auto-Send',
+    desc: 'Tampermonkey automation script for CerebralPlus MRD Archive. Upload or paste your Shoplot MRN Excel sheet, filter marked O rows, verify patient names, and auto-send folders with Dry Run safety & unsent CSV export.',
+    link: '/#/cerebral-autosend',
+    tech: ['Tampermonkey', 'Userscript', 'SheetJS', 'Auto-Verify'],
   },
 
   {
@@ -351,6 +361,7 @@ export default function App() {
         <Route path="/scamradar" element={<ScamRadar />} />
         <Route path="/grocery-compare" element={<GroceryCompare />} />
         <Route path="/mrn-scanner" element={<MrnSheetScanner />} />
+        <Route path="/cerebral-autosend" element={<CerebralAutoSend />} />
       </Routes>
     </Router>
   );
