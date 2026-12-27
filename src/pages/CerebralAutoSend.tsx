@@ -19,6 +19,7 @@ import {
   Sparkles,
   UserCheck,
 } from 'lucide-react';
+import CerebralWalkthroughPlayer from '../components/CerebralWalkthroughPlayer';
 import './cerebralAutoSend.css';
 
 interface SampleRow {
@@ -630,6 +631,20 @@ export default function CerebralAutoSend() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Animated System Walkthrough Video */}
+      <section className="ca-card">
+        <h2 className="ca-section-title">
+          <Play size={20} className="ca-accent" />
+          Watch How It Works (With CerebralPlus Open)
+        </h2>
+        <p className="ca-section-desc">
+          Animated walkthrough showing the script operating live inside <code>cerebral.ihhmy.com/cm-v2/archive</code> —
+          searching MRNs, picking the dropdown, verifying patient names, clicking <strong>Send Folder → Yes</strong>,
+          handling cancelled appointments, and blocking wrong-patient matches. Uses fictional demo data.
+        </p>
+        <CerebralWalkthroughPlayer />
       </section>
 
       {/* Interactive Working Example */}
